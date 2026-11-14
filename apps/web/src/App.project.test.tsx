@@ -27,8 +27,12 @@ function stubApi() {
   const fetchMock = vi.fn((url: string) => {
     const body = url.includes('/api/health')
       ? { status: 'ok', service: 'voz' }
+      : url === '/api/library/organized'
+        ? { folders: [], recordings: [{ ...RECORDING, project_id: 'p1', project_name: 'Clase', folder_id: null }] }
       : url.endsWith('/recordings')
         ? { recordings: [RECORDING] }
+        : url === '/api/projects'
+          ? { projects: [{ id: 'p1', name: 'Clase', created_at: ITEM.created_at }] }
         : url === '/api/library'
           ? { items: [ITEM] }
           : {}
@@ -54,7 +58,7 @@ describe('App · proyecto', () => {
     render(<App />)
 
     expect(await screen.findByRole('table', { name: 'Grabaciones del proyecto' })).toBeDefined()
-    expect(screen.getByRole('heading', { level: 1, name: 'Proyecto' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Clase' })).toBeDefined()
     expect(calls('/api/projects/p1/recordings')).toBe(1)
   })
 
@@ -62,19 +66,30 @@ describe('App · proyecto', () => {
     const calls = stubApi()
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir proyecto Clase' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir cola de a.wav' }))
     expect(window.location.hash).toBe('#/p/p1')
     expect(await screen.findByRole('table', { name: 'Grabaciones del proyecto' })).toBeDefined()
-    expect(screen.queryByRole('table', { name: 'Transcripciones guardadas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir cola de a.wav' })).toBeNull()
     const before = calls('/api/library')
 
     act(() => {
       window.location.hash = '#/'
     })
-    expect(await screen.findByRole('table', { name: 'Transcripciones guardadas' })).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'Abrir cola de a.wav' })).toBeDefined()
     await vi.waitFor(() => {
       expect(calls('/api/library')).toBeGreaterThan(before)
     })
     expect(screen.queryByRole('table', { name: 'Grabaciones del proyecto' })).toBeNull()
+  })
+
+  it('«Recortar» en la tabla del proyecto abre la pantalla de recorte con esa grabación', async () => {
+    window.location.hash = '#/p/p1'
+    stubApi()
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recortar a.wav' }))
+    expect(window.location.hash).toBe('#/nueva')
+    expect(await screen.findByRole('heading', { name: 'a.wav' })).toBeDefined()
+    expect(await screen.findByRole('textbox', { name: 'Inicio (mm:ss)' })).toBeDefined()
   })
 })

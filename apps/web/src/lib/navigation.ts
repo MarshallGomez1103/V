@@ -7,6 +7,7 @@ import type { MessageKey } from '../i18n/messages'
  */
 export type Route =
   | { name: 'home' }
+  | { name: 'carpeta'; folderId: string }
   | { name: 'nueva' }
   | { name: 'trabajo'; jobId: string }
   | { name: 'proyecto'; projectId: string }
@@ -22,6 +23,8 @@ export function routeToHash(route: Route): string {
   switch (route.name) {
     case 'home':
       return '#/'
+    case 'carpeta':
+      return '#/f/' + encodeURIComponent(route.folderId)
     case 'nueva':
       return '#/nueva'
     case 'trabajo':
@@ -44,13 +47,15 @@ export function parseRoute(hash: string): Route {
     return HOME
   }
   const [head = '', ...rest] = path.split('/')
-  if (head === 't' || head === 'p') {
+  if (head === 't' || head === 'p' || head === 'f') {
     try {
       const id = decodeURIComponent(rest.join('/'))
       if (id === '') {
         return HOME
       }
-      return head === 't' ? { name: 'trabajo', jobId: id } : { name: 'proyecto', projectId: id }
+      if (head === 't') return { name: 'trabajo', jobId: id }
+      if (head === 'f') return { name: 'carpeta', folderId: id }
+      return { name: 'proyecto', projectId: id }
     } catch {
       return HOME
     }
@@ -88,6 +93,6 @@ export const NAV_ITEMS: readonly { route: Route; label: MessageKey }[] = [
 
 /** ¿Esta entrada del menú es la sección actual? */
 export function isCurrent(item: Route, current: Route): boolean {
-  const underHome = current.name === 'trabajo' || current.name === 'proyecto'
+  const underHome = current.name === 'trabajo' || current.name === 'proyecto' || current.name === 'carpeta'
   return item.name === current.name || (item.name === 'home' && underHome)
 }

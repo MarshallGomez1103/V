@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setLang } from '../i18n/i18n'
 import { MESSAGES } from '../i18n/messages'
@@ -7,6 +7,43 @@ import { HOME } from '../lib/navigation'
 import { AppHeader } from './AppHeader'
 
 afterEach(cleanup)
+
+it('impide cerrar V durante una importación y permite cerrar al terminar', async () => {
+  setLang('es')
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true })
+  vi.stubGlobal('fetch', fetchMock)
+  const { rerender } = render(<AppHeader route={HOME} onNavigate={() => undefined} {...{ uploadActive: true }} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar servidor' }))
+  const dialog = await screen.findByRole('dialog', { name: '¿Cerrar V?' })
+  expect(within(dialog).getByText('Espera a que termine la importación para cerrar V.')).toBeDefined()
+  const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cerrar servidor' })
+  expect(confirm.disabled).toBe(true)
+  fireEvent.click(confirm)
+  expect(fetchMock).not.toHaveBeenCalled()
+  rerender(<AppHeader route={HOME} onNavigate={() => undefined} {...{ uploadActive: false }} />)
+  expect(confirm.disabled).toBe(false)
+  fireEvent.click(confirm)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  vi.unstubAllGlobals()
+})
+
+it('bloquea un diálogo ya abierto si empieza una importación', async () => {
+  setLang('en')
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const { rerender } = render(<AppHeader route={HOME} onNavigate={() => undefined} uploadActive={false} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Close server' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Close V?' })
+  const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Close server' })
+  expect(confirm.disabled).toBe(false)
+  rerender(<AppHeader route={HOME} onNavigate={() => undefined} uploadActive />)
+  expect(within(dialog).getByText('Wait for the import to finish before closing V.')).toBeDefined()
+  expect(confirm.disabled).toBe(true)
+  fireEvent.click(confirm)
+  expect(fetchMock).not.toHaveBeenCalled()
+  vi.unstubAllGlobals()
+  setLang('es')
+})
 
 describe('marca V en la cabecera', () => {
   it('muestra el glifo V como enlace a Inicio, con "V" como nombre accesible', () => {

@@ -122,6 +122,11 @@ interface Api {
     jobs: ReturnType<typeof job>[]
     preview: { start_ms: number; end_ms: number; text: string }[]
     library: 'items' | 'missing'
+    /** One recording that was never transcribed (no job) in the organized library. */
+    looseRecording: boolean
+    looseDurationMs: number | null
+    folders: { id: string; name: string; upload_project_id: string }[]
+    folderId: string | null
     shortcut: { supported: boolean; exists: boolean } | null
     shutdown: number
     installing: boolean
@@ -136,6 +141,10 @@ function installApi(): Api {
       taskState: 'running',
       jobs: [],
       library: 'items',
+      looseRecording: false,
+      looseDurationMs: 90_000,
+      folders: [],
+      folderId: null,
       preview: [],
       shortcut: { supported: true, exists: false },
       shutdown: 202,
@@ -155,6 +164,28 @@ function installApi(): Api {
       switch (true) {
         case route === 'GET /api/health':
           return Promise.resolve(json({ status: 'ok', version: '0.1.0' }))
+        case route === 'GET /api/library/organized': {
+          const latest = state.jobs[0]
+          return Promise.resolve(json({ folders: state.folders, recordings: latest ? [{
+            ...MEDIA,
+            project_name: PROJECT.name,
+            created_at: PROJECT.created_at,
+            folder_id: state.folderId,
+            latest_job: { id: latest.id, state: latest.state },
+          }] : state.looseRecording ? [{
+            ...MEDIA,
+            duration_ms: state.looseDurationMs,
+            project_name: PROJECT.name,
+            created_at: PROJECT.created_at,
+            folder_id: null,
+            latest_job: null,
+          }] : [] }))
+        }
+        case route === 'POST /api/library/folders': {
+          const folder = { id: 'folder-1', name: (body as { name: string }).name, upload_project_id: 'p2' }
+          state.folders.push(folder)
+          return Promise.resolve(json(folder, 201))
+        }
         case route === 'GET /api/projects':
           return Promise.resolve(json({ projects: [PROJECT] }))
         case route === 'GET /api/library': {
@@ -530,11 +561,9 @@ describe('abrir lo guardado', () => {
     api.state.jobs = [job('COMPLETED', { progress: 1, transcript_id: 't1' })]
     render(<App />)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Transcripciones' })).toBeDefined()
-    const table = await screen.findByRole('table', { name: 'Transcripciones guardadas' })
-    expect(within(table).getByText('Clase')).toBeDefined()
-    expect(within(table).getByText('1:30')).toBeDefined()
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Clase' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(await screen.findByText('clase.wav')).toBeDefined()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' }))
     expect(window.location.hash).toBe('#/t/job-1')
 
     const stream = FakeEventSource.instances.at(-1)
@@ -548,7 +577,7 @@ describe('abrir lo guardado', () => {
     act(() => {
       window.location.hash = '#/'
     })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Transcripciones' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Lista de segmentos' })).toBeNull()
   })
 
@@ -584,9 +613,7 @@ describe('abrir lo guardado', () => {
     api.state.jobs = [job('TRANSCRIBING', { stage_progress: 0.2 })]
     render(<App />)
 
-    const table = await screen.findByRole('table', { name: 'Transcripciones guardadas' })
-    expect(within(table).getByText('Transcribiendo el audio')).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir Clase' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' }))
     expect(await screen.findByRole('heading', { name: 'Transcribiendo el audio' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDefined()
   })
@@ -596,8 +623,8 @@ describe('abrir lo guardado', () => {
     api.state.jobs = [job('COMPLETED', { progress: 1, transcript_id: 't1' })]
     render(<App />)
 
-    const table = await screen.findByRole('table', { name: 'Transcripciones guardadas' })
-    expect(within(table).getByText('Clase')).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'Abrir proyecto Clase' })).toBeDefined()
+    expect(screen.queryByRole('table', { name: 'Proyectos' })).toBeNull()
     expect(api.calls.some((call) => call.path === '/api/projects')).toBe(true)
   })
 
@@ -614,10 +641,10 @@ describe('abrir lo guardado', () => {
     )
     render(<App />)
 
-    expect(await screen.findByText('No se pudieron consultar las transcripciones')).toBeDefined()
+    expect(await screen.findByText('No se pudo completar la acción')).toBeDefined()
     fail = false
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-    expect(await screen.findByText(/todavía no hay transcripciones/i)).toBeDefined()
+    fireEvent.click(within(screen.getByRole('region', { name: 'Mis proyectos' })).getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('No hay audios sueltos.')).toBeDefined()
   })
 
   it('«Ajustar y repetir» vuelve a #/nueva con la misma grabación ya importada', async () => {
@@ -631,11 +658,97 @@ describe('abrir lo guardado', () => {
     expect(screen.getByRole('heading', { name: 'clase.wav' })).toBeDefined()
   })
 
-  it('Nueva transcripción lleva a importar', async () => {
+  it('Recortar on a never-transcribed row opens its trim screen without importing, transcribes only the range and shows it on the row', async () => {
+    api.state.looseRecording = true
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Nueva transcripción' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recortar clase.wav' }))
+    expect(window.location.hash).toBe('#/nueva')
+    expect(await screen.findByRole('heading', { name: 'Motor y calidad' })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'clase.wav' })).toBeDefined()
+    expect(screen.queryByLabelText(/suelta aquí tu audio o video/i)).toBeNull()
+
+    const start = screen.getByRole('textbox', { name: 'Inicio (mm:ss)' })
+    fireEvent.change(start, { target: { value: '0:10' } })
+    fireEvent.keyDown(start, { key: 'Enter' })
+    const end = screen.getByRole('textbox', { name: 'Fin (mm:ss)' })
+    fireEvent.change(end, { target: { value: '0:40' } })
+    fireEvent.keyDown(end, { key: 'Enter' })
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLInputElement>('radio', { name: /motor de prueba/i }).checked).toBe(true)
+    }, { timeout: 5000 })
+    fireEvent.click(transcribeButton())
+
+    await waitFor(() => {
+      expect(api.calls.some((call) => call.method === 'POST' && call.path === '/api/jobs')).toBe(true)
+    })
+    expect(api.calls.find((call) => call.method === 'POST' && call.path === '/api/jobs')?.body).toMatchObject({
+      project_id: 'p1',
+      media_asset_id: 'a1',
+      clip: { start_ms: 10_000, end_ms: 40_000 },
+    })
+    // The recording is used where it is: no project is created and nothing is uploaded again.
+    expect(api.calls.some((call) => call.method === 'POST' && call.path === '/api/projects')).toBe(false)
+
+    window.location.hash = '#/'
+    expect(await screen.findByText('Tramo 00:10–00:40')).toBeDefined()
+    // Trimming it again starts from the range already chosen.
+    fireEvent.click(screen.getByRole('button', { name: 'Recortar clase.wav' }))
+    expect(await screen.findByRole<HTMLInputElement>('textbox', { name: 'Inicio (mm:ss)' })).toHaveProperty('value', '00:10')
+  })
+
+  it('Recortar also works on a recording without a measured duration, and says it cannot be trimmed', async () => {
+    api.state.looseRecording = true
+    api.state.looseDurationMs = null
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recortar clase.wav' }))
+    expect(await screen.findByText(/no se conoce la duración/i)).toBeDefined()
+    expect(screen.getByRole('textbox', { name: 'Inicio (mm:ss)' }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('Transcribir voz lleva a importar', async () => {
+    render(<App />)
+    fireEvent.click(screen.getAllByRole('link', { name: 'Transcribir' })[0] as HTMLElement)
     expect(window.location.hash).toBe('#/nueva')
     expect(await screen.findByRole('heading', { level: 1, name: 'Transcribir' })).toBeDefined()
+  })
+
+  it('crea un proyecto vacío desde Inicio y lo abre sin importar audio', async () => {
+    render(<App />)
+    const library = await screen.findByRole('region', { name: 'Mis proyectos' })
+    fireEvent.click(within(library).getByRole('button', { name: 'Nuevo proyecto' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nuevo proyecto' })
+    fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Analítica' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear proyecto' }))
+    expect(await screen.findByText('Este proyecto está vacío.')).toBeDefined()
+    expect(screen.getByText('Analítica')).toBeDefined()
+    expect(within(library).getByLabelText(/suelta aquí/i)).toBeDefined()
+    expect(api.calls.find((call) => call.path === '/api/library/folders')?.body).toEqual({ name: 'Analítica' })
+  })
+
+  it('offers a single New project button on Home even with the projects section open', async () => {
+    render(<App />)
+    await screen.findByRole('region', { name: 'Mis proyectos' })
+    expect(screen.queryByText('Proyectos', { selector: 'summary' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Nuevo proyecto', hidden: true })).toHaveLength(1)
+  })
+
+  it('abre una carpeta por URL y vuelve a ella desde la transcripción', async () => {
+    api.state.jobs = [job('COMPLETED', { progress: 1, transcript_id: 't1' })]
+    api.state.folders = [{ id: 'folder-1', name: 'Analítica', upload_project_id: 'p2' }]
+    api.state.folderId = 'folder-1'
+    window.location.hash = '#/f/folder-1'
+    render(<App />)
+
+    expect(await screen.findByText('Analítica')).toBeDefined()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' }))
+    expect(window.location.hash).toBe('#/t/job-1')
+    const breadcrumb = await screen.findByRole('link', { name: 'Analítica' })
+    expect(breadcrumb.getAttribute('href')).toBe('#/f/folder-1')
+    fireEvent.click(breadcrumb)
+    expect(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' })).toBeDefined()
+    expect(window.location.hash).toBe('#/f/folder-1')
   })
 })
 
@@ -660,7 +773,7 @@ describe('cerrar el servidor', () => {
   it('avisa si hay un trabajo en curso: se reanudará al volver a abrir V', async () => {
     api.state.jobs = [job('TRANSCRIBING')]
     render(<App />)
-    await screen.findByRole('table', { name: 'Transcripciones guardadas' })
+    await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar servidor' }))
     const dialog = await screen.findByRole('dialog', { name: '¿Cerrar V?' })
@@ -808,12 +921,12 @@ describe('ajustes', () => {
 
   it('cambia el idioma de toda la interfaz a inglés y lo recuerda', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Transcripciones' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Idioma' }))
     fireEvent.click(screen.getByRole('button', { name: 'English' }))
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Transcripts' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Close server' })).toBeDefined()
     expect(screen.getAllByRole('link', { name: 'Models' }).length).toBeGreaterThan(0)
     expect(window.localStorage.getItem('voz.lang')).toBe('en')

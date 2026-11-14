@@ -95,6 +95,8 @@ let rediarizeCode: string
 let snapshotFails: boolean
 let jobMissing: boolean
 let cancelFails: boolean
+let recordingFails: boolean
+let organizedFolder: string | null | undefined
 let speakersNow: typeof SPEAKERS
 let play: ReturnType<typeof vi.spyOn>
 let pause: ReturnType<typeof vi.spyOn>
@@ -106,6 +108,8 @@ beforeEach(() => {
   snapshotFails = false
   jobMissing = false
   cancelFails = false
+  recordingFails = false
+  organizedFolder = undefined
   speakersNow = SPEAKERS
   FakeEventSource.instances = []
   vi.stubGlobal('EventSource', FakeEventSource)
@@ -121,6 +125,19 @@ beforeEach(() => {
       calls.push({ method, path: url.pathname, body })
       const route = method + ' ' + url.pathname
       switch (route) {
+        case 'GET /api/library/organized':
+          return organizedFolder === undefined
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : Promise.resolve(json({
+                folders: [{ id: 'f1', name: 'Analítica', upload_project_id: 'p2' }],
+                recordings: [{ media_asset_id: 'a1', project_id: 'p1', project_name: 'Clase', filename: 'primero.wav', media_type: 'audio', duration_ms: 120000, created_at: '2026-10-01T10:00:00Z', folder_id: organizedFolder, latest_job: null }],
+              }))
+        case 'GET /api/projects/p1/recordings':
+          if (recordingFails) return Promise.reject(new TypeError('Failed to fetch'))
+          return Promise.resolve(json({ recordings: [
+            { media_asset_id: 'a1', filename: 'primero.wav', media_type: 'audio', duration_ms: 120000, created_at: '2026-10-01T10:00:00Z', latest_job: null },
+            { media_asset_id: 'a2', filename: 'ultimo.wav', media_type: 'audio', duration_ms: 1000, created_at: '2026-10-02T10:00:00Z', latest_job: null },
+          ] }))
         case 'GET /api/jobs/job-1':
           if (jobMissing) {
             return Promise.resolve(json({ detail: { code: 'job_not_found', message: 'x' } }, 404))
@@ -174,6 +191,70 @@ function renderWorkspace(onOpenModels = vi.fn()) {
 }
 
 describe('Workspace', () => {
+  it('enlaza la carpeta temática real del audio aunque el proyecto propietario sea otro', async () => {
+    organizedFolder = 'f1'
+    renderWorkspace()
+    const crumbs = await screen.findByRole('navigation', { name: /navegación/i })
+    const folder = await within(crumbs).findByRole('link', { name: 'Analítica' })
+    expect(folder.getAttribute('href')).toBe('#/f/f1')
+    expect(within(crumbs).getByText('clase.wav')).toBeDefined()
+    expect(within(crumbs).queryByRole('link', { name: 'Clase' })).toBeNull()
+    cleanup()
+    renderWorkspace()
+    const reopened = await screen.findByRole('navigation', { name: /navegación/i })
+    expect((await within(reopened).findByRole('link', { name: 'Analítica' })).getAttribute('href')).toBe('#/f/f1')
+  })
+
+  it('muestra audio suelto directamente bajo Inicio al abrirlo de nuevo', async () => {
+    organizedFolder = null
+    renderWorkspace()
+    const crumbs = await screen.findByRole('navigation', { name: /navegación/i })
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/library/organized')).toBe(true))
+    await waitFor(() => expect(within(crumbs).queryByRole('link', { name: 'Clase' })).toBeNull())
+    expect(within(crumbs).getByRole('link', { name: 'Inicio' }).getAttribute('href')).toBe('#/')
+    expect(within(crumbs).getByText('clase.wav')).toBeDefined()
+  })
+  it('muestra el audio correcto aunque no sea el último importado', async () => {
+    render(
+      <Workspace
+        jobId="job-1"
+        seed={null}
+        library={{ phase: 'ready', items: [{
+          project_id: 'p1', name: 'Clase', created_at: '2026-10-01T10:00:00Z',
+          media: { media_asset_id: 'a2', filename: 'ultimo.wav', duration_ms: 1000 },
+          latest_job: null, speaker_count: null, segment_count: null,
+        }] }}
+        onAdjust={vi.fn()}
+        onGoHome={vi.fn()}
+        onOpenModels={vi.fn()}
+      />,
+    )
+    const crumbs = await screen.findByRole('navigation', { name: /navegación/i })
+    expect(await within(crumbs).findByText('primero.wav')).toBeDefined()
+    expect(within(crumbs).getByRole('link', { name: 'Inicio' }).getAttribute('href')).toBe('#/')
+  })
+
+  it('no inventa el nombre del archivo cuando no puede recuperar las grabaciones', async () => {
+    recordingFails = true
+    render(
+      <Workspace
+        jobId="job-1"
+        seed={null}
+        library={{ phase: 'ready', items: [{
+          project_id: 'p1', name: 'Clase', created_at: '2026-10-01T10:00:00Z',
+          media: { media_asset_id: 'a2', filename: 'ultimo.wav', duration_ms: 1000 },
+          latest_job: null, speaker_count: null, segment_count: null,
+        }] }}
+        onAdjust={vi.fn()}
+        onGoHome={vi.fn()}
+        onOpenModels={vi.fn()}
+      />,
+    )
+    const crumbs = await screen.findByRole('navigation', { name: /navegación/i })
+    expect(await within(crumbs).findByText('Desconocido')).toBeDefined()
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/projects/p1/recordings')).toBe(true))
+    expect(within(crumbs).queryByRole('link', { name: 'Clase' })).toBeNull()
+  })
   it('el panel de hablantes se recarga al terminar de identificarlos', async () => {
     speakersNow = []
     render(

@@ -272,7 +272,7 @@ async function importAndTranscribe() {
   render(<App />)
 
   const file = new File(['RIFF-fake-wav'], 'clase.wav', { type: 'audio/wav' })
-  fireEvent.change(screen.getByLabelText(/suelta aquí tu audio o video/i), {
+  fireEvent.change(await screen.findByLabelText(/suelta aquí tu audio o video/i), {
     target: { files: [file] },
   })
   fireEvent.change(screen.getByLabelText('Nombre del proyecto'), {

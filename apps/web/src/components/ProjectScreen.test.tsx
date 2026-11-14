@@ -121,7 +121,48 @@ afterEach(() => {
   setLang('es')
 })
 
+describe('ProjectScreen trim', () => {
+  const rows = [recording('a.wav', 1), recording('b.wav', 2, { id: 'j2', state: 'COMPLETED', transcript_id: 't', model_id: null, created_at: '2026-11-01T10:00:00Z' })]
+
+  it('offers Recortar on every recording and opens it from this project without importing', async () => {
+    stubRecordings([json({ recordings: rows })])
+    const onTrim = vi.fn()
+    render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} onTrim={onTrim} />)
+    await screen.findByRole('table', { name: 'Grabaciones del proyecto' })
+    expect(screen.getAllByRole('button', { name: /^Recortar / })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Recortar a.wav' }))
+    expect(onTrim).toHaveBeenCalledWith({
+      project: { id: 'p1', name: 'Proyecto', created_at: '2026-11-01T10:00:00Z' },
+      media: { media_asset_id: 'm-1', project_id: 'p1', filename: 'a.wav', media_type: 'audio', duration_ms: 125_000, sha256: '' },
+    })
+    expect(FakeXMLHttpRequest.instances).toHaveLength(0)
+  })
+
+  it('shows the range chosen for a recording and warns that the queue does not use it', async () => {
+    stubRecordings([json({ recordings: rows })])
+    render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} onTrim={vi.fn()} trims={{ 'm-2': { startMs: 5000, endMs: 65_000 } }} />)
+    const table = await screen.findByRole('table', { name: 'Grabaciones del proyecto' })
+    const [, first, second] = within(table).getAllByRole('row')
+    expect(within(second as HTMLElement).getByText('Tramo 00:05–01:05')).toBeDefined()
+    expect(within(first as HTMLElement).queryByText(/^Tramo /)).toBeNull()
+    expect(screen.getByText(/la cola transcribe grabaciones completas/i)).toBeDefined()
+  })
+
+  it('has no Recortar when nothing handles it', async () => {
+    stubRecordings([json({ recordings: rows })])
+    render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
+    await screen.findByRole('table', { name: 'Grabaciones del proyecto' })
+    expect(screen.queryByRole('button', { name: /^Recortar / })).toBeNull()
+  })
+})
+
 describe('ProjectScreen', () => {
+  it('permite regresar a la carpeta temática desde el proyecto propietario de un audio', async () => {
+    stubRecordings([json({ recordings: [] })])
+    render(<ProjectScreen projectId="p1" folderId="f1" onOpenJob={vi.fn()} />)
+    const link = await screen.findByRole('link', { name: 'Volver al proyecto' })
+    expect(link.getAttribute('href')).toBe('#/f/f1')
+  })
   it('sube tres archivos soltados al mismo proyecto, uno tras otro', async () => {
     const fetchMock = stubRecordings([
       json({ recordings: [] }),
@@ -319,4 +360,80 @@ describe('ProjectScreen', () => {
     expect(await screen.findByText(/no recordings in this project/i)).toBeDefined()
     expect(screen.getByRole('button', { name: /drop your audio or video files here/i })).toBeDefined()
   })
+})
+
+it('muestra la ruta de inicio al proyecto con su nombre', async () => {
+  const fetchMock = vi.fn((url: string) => Promise.resolve(
+    url === '/api/projects'
+      ? json({ projects: [{ id: 'p1', name: 'Clases', created_at: '2026-11-01T10:00:00Z' }] })
+      : json({ recordings: [] }),
+  ))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
+  expect(await screen.findByRole('heading', { name: 'Clases' })).toBeDefined()
+  const crumbs = screen.getByRole('navigation', { name: 'Ruta de navegación' })
+  expect(within(crumbs).getByRole('link', { name: 'Inicio' }).getAttribute('href')).toBe('#/')
+  expect(within(crumbs).getByText('Clases')).toBeDefined()
+})
+
+it('names the origin folder in the breadcrumb when it is known', async () => {
+  stubRecordings([json({ recordings: [] })])
+  render(<ProjectScreen projectId="p1" folderId="f1" folderName="Clases" onOpenJob={vi.fn()} />)
+  const crumbs = await screen.findByRole('navigation', { name: 'Ruta de navegación' })
+  expect(within(crumbs).getByRole('link', { name: 'Clases' }).getAttribute('href')).toBe('#/f/f1')
+})
+
+it('reports an active upload so the server cannot be closed during it', async () => {
+  stubRecordings([json({ recordings: [] }), json({ recordings: [] })])
+  const onUploadingChange = vi.fn()
+  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+  const { unmount } = render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} onUploadingChange={onUploadingChange} />)
+  await screen.findByText(/todavía no hay grabaciones/i)
+  await drop([file('a.wav')])
+  const first = await uploadNumber(1)
+  await vi.waitFor(() => { expect(onUploadingChange).toHaveBeenLastCalledWith(true) })
+  await respond(first, 201, media('a.wav', 1))
+  await vi.waitFor(() => { expect(onUploadingChange).toHaveBeenLastCalledWith(false) })
+  await drop([file('b.wav')])
+  await uploadNumber(2)
+  await vi.waitFor(() => { expect(onUploadingChange).toHaveBeenLastCalledWith(true) })
+  unmount()
+  expect(onUploadingChange).toHaveBeenLastCalledWith(false)
+})
+
+it('uploads files dropped anywhere on the project area, one after another', async () => {
+  stubRecordings([json({ recordings: [] }), json({ recordings: [] })])
+  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+  render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
+  await screen.findByText(/todavía no hay grabaciones/i)
+  const heading = screen.getByRole('heading', { level: 1 })
+  expect(fireEvent.dragOver(heading, { dataTransfer: { types: ['Files'] } })).toBe(false)
+  fireEvent.drop(heading, { dataTransfer: { types: ['Files'], files: [file('a.wav'), file('b.wav')] } })
+  const first = await uploadNumber(1)
+  expect(first.headers['X-Voz-Filename']).toBe('a.wav')
+  expect(screen.getAllByRole('progressbar')).toHaveLength(2)
+  await respond(first, 201, media('a.wav', 1))
+  const second = await uploadNumber(2)
+  expect(second.headers['X-Voz-Filename']).toBe('b.wav')
+})
+
+it('uploads once per file when the drop lands on the inner drop zone of the project', async () => {
+  stubRecordings([json({ recordings: [] }), json({ recordings: [] })])
+  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+  render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
+  await screen.findByText(/todavía no hay grabaciones/i)
+  await drop([file('a.wav')])
+  await uploadNumber(1)
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+})
+
+it('ignores drags without files on the project area', async () => {
+  stubRecordings([json({ recordings: [] })])
+  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+  render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
+  await screen.findByText(/todavía no hay grabaciones/i)
+  const heading = screen.getByRole('heading', { level: 1 })
+  expect(fireEvent.dragOver(heading, { dataTransfer: { types: ['text/plain'] } })).toBe(true)
+  fireEvent.drop(heading, { dataTransfer: { types: ['text/plain'], files: [] } })
+  expect(FakeXMLHttpRequest.instances).toHaveLength(0)
 })

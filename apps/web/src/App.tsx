@@ -2,13 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Column, Content, Grid, Theme } from '@carbon/react'
 
 import type { JobView } from './api/jobs'
-import type { LibraryItem } from './api/library'
 import { Busy } from './components/Busy'
 import { AppHeader } from './components/AppHeader'
 import { ClosedScreen } from './components/ClosedScreen'
 import { HealthStatus } from './components/HealthStatus'
-import { Library } from './components/Library'
-import { NewTranscription } from './components/NewTranscription'
+import { OrganizedLibrary } from './components/OrganizedLibrary'
 import type { ImportResult } from './components/NewProjectCard'
 import { ServerBanner } from './components/ServerBanner'
 import { useLibrary } from './hooks/useLibrary'
@@ -17,6 +15,7 @@ import { useServerStatus } from './hooks/useServerStatus'
 import { useI18n } from './i18n/i18n'
 import type { MessageKey } from './i18n/messages'
 import { HOME, type Route } from './lib/navigation'
+import type { TrimRange } from './lib/trimRange'
 import { useAppearance } from './theme/appearance'
 import './App.scss'
 
@@ -26,6 +25,9 @@ const Workspace = lazy(() =>
 )
 const ProjectScreen = lazy(() =>
   import('./components/ProjectScreen').then((m) => ({ default: m.ProjectScreen })),
+)
+const NewTranscription = lazy(() =>
+  import('./components/NewTranscription').then((m) => ({ default: m.NewTranscription })),
 )
 const SpeakWorkspace = lazy(() =>
   import('./components/SpeakWorkspace').then((m) => ({ default: m.SpeakWorkspace })),
@@ -67,6 +69,9 @@ export function App() {
   const [closed, setClosed] = useState(false)
   const server = useServerStatus(!closed)
   const library = useLibrary()
+  const [organizingUpload, setOrganizingUpload] = useState(false)
+  const [projectOriginFolder, setProjectOriginFolder] = useState<{ id: string; name: string | null } | null>(null)
+  const [projectUploading, setProjectUploading] = useState(false)
   const [route, navigate] = useRoute()
   // Grabación del último trabajo creado en esta sesión: el espacio de trabajo la usa de inmediato.
   const [seed, setSeed] = useState<ImportResult | null>(null)
@@ -75,15 +80,30 @@ export function App() {
     key: 0,
     initial: null,
   })
+  // Último tramo elegido por grabación (en esta sesión): la pantalla de recorte lo recupera y las filas lo muestran.
+  const [trims, setTrims] = useState<Record<string, TrimRange>>({})
+  const changeTrim = useCallback((mediaAssetId: string, range: TrimRange | null) => {
+    setTrims((current) => {
+      const next = { ...current }
+      if (range === null) {
+        delete next[mediaAssetId]
+      } else {
+        next[mediaAssetId] = range
+      }
+      return next
+    })
+  }, [])
   // Voz/Modelos/Proveedores se montan en la primera visita y luego se conservan ocultos
   // (el texto escrito en Voz sobrevive a un paso por Modelos).
-  const [visited, setVisited] = useState({ speak: false, modelos: false, proveedores: false })
+  const [visited, setVisited] = useState({ nueva: false, speak: false, modelos: false, proveedores: false })
   if (
+    (route.name === 'nueva' && !visited.nueva) ||
     (route.name === 'speak' && !visited.speak) ||
     (route.name === 'modelos' && !visited.modelos) ||
     (route.name === 'proveedores' && !visited.proveedores)
   ) {
     setVisited({
+      nueva: visited.nueva || route.name === 'nueva',
       speak: visited.speak || route.name === 'speak',
       modelos: visited.modelos || route.name === 'modelos',
       proveedores: visited.proveedores || route.name === 'proveedores',
@@ -96,7 +116,7 @@ export function App() {
 
   // Al volver a Inicio la lista se actualiza (jobs nuevos, estados, borrados).
   const { reload: reloadLibrary } = library
-  const homeActive = route.name === 'home'
+  const homeActive = route.name === 'home' || route.name === 'carpeta'
   useEffect(() => {
     if (homeActive) {
       reloadLibrary()
@@ -107,14 +127,6 @@ export function App() {
     document.title = closed ? t('closed.doc') : t('app.title')
   }, [closed, t])
 
-  const openItem = useCallback(
-    (item: LibraryItem) => {
-      if (item.latest_job !== null) {
-        navigate({ name: 'trabajo', jobId: item.latest_job.id })
-      }
-    },
-    [navigate],
-  )
   const created = useCallback(
     (job: JobView, imported: ImportResult) => {
       setSeed(imported)
@@ -155,6 +167,7 @@ export function App() {
         route={route}
         onNavigate={goTo}
         jobActive={processing}
+        uploadActive={organizingUpload || projectUploading}
         onClosed={() => {
           setClosed(true)
         }}
@@ -166,42 +179,53 @@ export function App() {
             <ServerBanner onRetry={server.check} />
           </div>
         ) : null}
+        {organizingUpload && !homeActive ? <p role="status">{t('organized.upload.active')}</p> : null}
 
-        {route.name === 'home' ? (
+        <div hidden={!homeActive}>
           <Grid narrow className="voz-grid">
             <Column sm={4} md={8} lg={16}>
               <PageHeader page="home" />
-              {server.down ? null : <HealthStatus />}
+              {server.down || !homeActive ? null : <HealthStatus />}
             </Column>
             <Column sm={4} md={8} lg={16}>
-              <Library
-                state={library}
-                onReload={library.reload}
-                onOpen={openItem}
-                onOpenProject={(item) => {
-                  goTo({ name: 'proyecto', projectId: item.project_id })
+              <OrganizedLibrary
+                active={homeActive}
+                folderId={route.name === 'carpeta' ? route.folderId : null}
+                onNavigateFolder={(folderId) => { goTo(folderId ? { name: 'carpeta', folderId } : HOME) }}
+                onOpenJob={(jobId) => { goTo({ name: 'trabajo', jobId }) }}
+                onOpenProject={(projectId, folderId, folderName) => {
+                  setProjectOriginFolder(folderId === null ? null : { id: folderId, name: folderName })
+                  goTo({ name: 'proyecto', projectId })
                 }}
-                onNew={() => {
-                  goTo({ name: 'nueva' })
-                }}
+                onUploadingChange={setOrganizingUpload}
+                projects={library}
+                onReloadProjects={library.reload}
+                onTrim={adjust}
+                trims={trims}
               />
             </Column>
           </Grid>
-        ) : null}
+        </div>
 
         <div hidden={route.name !== 'nueva'}>
-          <NewTranscription
-            key={fresh.key}
-            initialImported={fresh.initial}
-            modelsVersion={modelsVersion}
-            onCreated={created}
-            header={
-              <>
-                <PageHeader page="nueva" />
-                {server.down || route.name !== 'nueva' ? null : <HealthStatus />}
-              </>
-            }
-          />
+          {visited.nueva ? (
+            <Suspense fallback={<Busy description={t('common.loading')} />}>
+              <NewTranscription
+                key={fresh.key}
+                initialImported={fresh.initial}
+                initialTrim={fresh.initial === null ? null : (trims[fresh.initial.media.media_asset_id] ?? null)}
+                onTrimChange={changeTrim}
+                modelsVersion={modelsVersion}
+                onCreated={created}
+                header={
+                  <>
+                    <PageHeader page="nueva" />
+                    {server.down || route.name !== 'nueva' ? null : <HealthStatus />}
+                  </>
+                }
+              />
+            </Suspense>
+          ) : null}
         </div>
 
         {route.name === 'trabajo' ? (
@@ -227,6 +251,11 @@ export function App() {
             <ProjectScreen
               key={route.projectId}
               projectId={route.projectId}
+              folderId={projectOriginFolder?.id ?? null}
+              folderName={projectOriginFolder?.name ?? null}
+              onUploadingChange={setProjectUploading}
+              onTrim={adjust}
+              trims={trims}
               modelsVersion={modelsVersion}
               onOpenJob={(jobId) => {
                 goTo({ name: 'trabajo', jobId })

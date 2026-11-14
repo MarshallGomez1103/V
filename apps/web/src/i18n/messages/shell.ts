@@ -126,6 +126,10 @@ export const shell = {
     'A transcription is running. It will stop and resume when you open V again.',
   ],
   'shutdown.confirm': ['Cerrar servidor', 'Close server'],
+  'shutdown.activeUpload': [
+    'Espera a que termine la importación para cerrar V.',
+    'Wait for the import to finish before closing V.',
+  ],
   'shutdown.cancel': ['Cancelar', 'Cancel'],
   'shutdown.closing': ['Cerrando…', 'Closing…'],
   'shutdown.close': ['Cerrar', 'Close'],

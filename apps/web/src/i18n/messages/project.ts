@@ -1,6 +1,7 @@
 import type { Catalog } from '../messages'
 
 export const project = {
+  'project.returnFolder': ['Volver al proyecto', 'Back to project'],
   'lib.project.named': ['Abrir proyecto {name}', 'Open project {name}'],
   'project.title': ['Proyecto', 'Project'],
   'project.description': [
@@ -12,6 +13,7 @@ export const project = {
     'Suelta aquí tus audios o videos, o haz clic para elegirlos',
     'Drop your audio or video files here, or click to choose them',
   ],
+  'project.drop.hint': ['Suelta los audios para subirlos a este proyecto', 'Drop the recordings to upload them to this project'],
   'project.upload.waiting': ['En espera', 'Waiting'],
   'project.upload.progress': ['Subiendo {pct} %', 'Uploading {pct} %'],
   'project.upload.failed': ['No se pudo importar {name}', 'Could not import {name}'],

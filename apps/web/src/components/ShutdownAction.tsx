@@ -10,12 +10,13 @@ import { Notice } from './Notice'
 interface ShutdownActionProps {
   /** Hay una transcripción en curso: se avisa antes de cerrar. */
   jobActive: boolean
+  uploadActive?: boolean
   /** El servidor aceptó apagarse (o ya no responde). */
   onClosed: () => void
 }
 
 /** Botón «Cerrar servidor» del header, con confirmación y aviso si hay un trabajo en curso. */
-export function ShutdownAction({ jobActive, onClosed }: ShutdownActionProps) {
+export function ShutdownAction({ jobActive, uploadActive = false, onClosed }: ShutdownActionProps) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -29,6 +30,7 @@ export function ShutdownAction({ jobActive, onClosed }: ShutdownActionProps) {
   }
 
   const confirm = () => {
+    if (busy || uploadActive) return
     setBusy(true)
     setFailed(false)
     shutdownServer()
@@ -60,11 +62,14 @@ export function ShutdownAction({ jobActive, onClosed }: ShutdownActionProps) {
               closeButtonLabel={t('common.close')}
               primaryButtonText={busy ? t('shutdown.closing') : t('shutdown.confirm')}
               secondaryButtonText={t('shutdown.cancel')}
-              primaryButtonDisabled={busy}
+              primaryButtonDisabled={busy || uploadActive}
               onRequestClose={close}
               onRequestSubmit={confirm}
             >
               <p>{t('shutdown.body')}</p>
+              {uploadActive ? (
+                <Notice kind="warning" role="alert" title={t('shutdown.activeUpload')} />
+              ) : null}
               {jobActive ? (
                 <Notice kind="warning" role="alert" title={t('shutdown.activeJob')} />
               ) : null}

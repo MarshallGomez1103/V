@@ -4,6 +4,7 @@ import { errors } from './messages/errors'
 import { job } from './messages/job'
 import { library } from './messages/library'
 import { models } from './messages/models'
+import { organizedLibrary } from './messages/organizedLibrary'
 import { shell } from './messages/shell'
 import { speak } from './messages/speak'
 import { speakHistory } from './messages/speakHistory'
@@ -24,6 +25,7 @@ export const MESSAGES = {
   ...job,
   ...workspace,
   ...library,
+  ...organizedLibrary,
   ...models,
   ...addModel,
   ...endpoints,

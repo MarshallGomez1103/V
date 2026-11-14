@@ -24,6 +24,7 @@ interface AppHeaderProps {
   onNavigate: (route: Route) => void
   /** Hay una transcripción en curso (el cierre del servidor la avisa). */
   jobActive?: boolean
+  uploadActive?: boolean
   /** El servidor se cerró desde el botón de la cabecera. */
   onClosed?: () => void
 }
@@ -48,6 +49,7 @@ export function AppHeader({
   route,
   onNavigate,
   jobActive = false,
+  uploadActive = false,
   onClosed,
 }: AppHeaderProps) {
   const { t } = useI18n()
@@ -98,6 +100,7 @@ export function AppHeader({
         <SettingsMenu />
         <ShutdownAction
           jobActive={jobActive}
+          uploadActive={uploadActive}
           onClosed={() => {
             onClosed?.()
           }}

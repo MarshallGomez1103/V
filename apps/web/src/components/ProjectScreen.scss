@@ -21,3 +21,22 @@
     text-decoration: underline;
   }
 }
+
+.voz-project__area--drag { outline: 2px dashed $focus; outline-offset: -2px; }
+.voz-project__drop-hint {
+  @include type-style('productive-heading-02');
+
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: $spacing-05;
+  background: $background-selected;
+  color: $text-primary;
+}
+
+.voz-project__trim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-03;
+}

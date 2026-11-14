@@ -1,0 +1,84 @@
+@use '../styles/carbon' as *;
+
+.voz-organized__actions { display: flex; flex-wrap: wrap; gap: $spacing-03; }
+
+.voz-organized__heading {
+  @include type-style('productive-heading-02');
+
+  margin-block: $spacing-05 $spacing-03;
+}
+.voz-organized__folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: $spacing-05;
+  margin-block-end: $spacing-05;
+}
+.voz-organized__folder {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-03;
+  min-block-size: 8rem;
+  padding: $spacing-05;
+  border: 1px solid $border-subtle-01;
+  background: $layer-02;
+  color: $text-primary;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover { background: $layer-hover-02; }
+  &:focus-visible { outline: 2px solid $focus; outline-offset: -2px; }
+}
+.voz-organized__folder-name { @include type-style('productive-heading-03'); overflow-wrap: anywhere; }
+.voz-organized__folder-count { color: $text-secondary; }
+.voz-organized__toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: $spacing-04;
+  margin-block: $spacing-05;
+}
+.voz-organized__recording {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $spacing-04;
+  padding-block: $spacing-04;
+  border-block-end: 1px solid $border-subtle-01;
+}
+.voz-organized__recording .cds--checkbox-wrapper { flex: 0 0 auto; }
+.voz-organized__recording-name { flex: 1 1 14rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.voz-organized__recording-name .cds--tag { margin-inline-start: $spacing-03; }
+
+.voz-organized__area--drag { outline: 2px dashed $focus; outline-offset: -2px; }
+.voz-organized__drop-hint {
+  @include type-style('productive-heading-02');
+
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: $spacing-05;
+  background: $background-selected;
+  color: $text-primary;
+}
+
+.voz-organized__suggestion {
+  margin-block: $spacing-05;
+  padding: $spacing-05;
+  border: 1px solid $border-subtle-01;
+  background: $layer-01;
+}
+.voz-organized__suggestion-files { margin-block-start: $spacing-03; color: $text-secondary; }
+.voz-organized__recording[draggable='true'] { cursor: grab; }
+.voz-organized__folder--target { outline: 2px dashed $focus; outline-offset: -2px; background: $layer-hover-02; }
+.voz-organized__drag-hint { margin-block-end: $spacing-03; color: $text-secondary; }
+.voz-organized__project {
+  position: relative;
+  display: grid;
+}
+.voz-organized__project-actions {
+  position: absolute;
+  inset-block-start: $spacing-02;
+  inset-inline-end: $spacing-02;
+  display: flex;
+}

@@ -36,6 +36,8 @@ function stubFetch(healthFails = 0) {
             items: [],
             projects: [],
             jobs: [],
+            folders: [],
+            recordings: [],
           }),
       })
     }),
@@ -66,6 +68,23 @@ describe('App', () => {
     document.documentElement.className = ''
   })
 
+  it('does not mount the transcription form until its page is visited', async () => {
+    stubFetch()
+
+    render(<App />)
+    await screen.findByRole('region', { name: 'Mis proyectos' })
+    expect(
+      screen.queryByRole('button', { name: /suelta aquí tu audio o video/i, hidden: true }),
+    ).toBeNull()
+
+    act(() => {
+      window.location.hash = '#/nueva'
+    })
+    expect(
+      await screen.findByRole('button', { name: /suelta aquí tu audio o video/i }),
+    ).toBeDefined()
+  })
+
   it('renders the import card enabled and the health status', async () => {
     window.location.hash = '#/nueva'
     const healthCalls = stubFetch(1)
@@ -73,7 +92,7 @@ describe('App', () => {
     render(<App />)
 
     expect(
-      screen.getByRole('button', { name: /suelta aquí tu audio o video/i }),
+      await screen.findByRole('button', { name: /suelta aquí tu audio o video/i }),
     ).toHaveProperty('disabled', false)
     expect(screen.queryByText(/motor de transcripción/i)).toBeNull()
     expect(await screen.findByText('Sin conexión')).toBeDefined()
@@ -106,7 +125,7 @@ describe('App', () => {
     expect(
       within(nav).getByRole('link', { name: 'Inicio' }).getAttribute('aria-current'),
     ).toBe('page')
-    expect(screen.getByRole('heading', { level: 1, name: 'Transcripciones' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
   })
 
   it('el logo de V lleva a Inicio desde cualquier sección', () => {
@@ -116,7 +135,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Modelos' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('link', { name: 'V, ir al inicio' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Transcripciones' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
     expect(window.location.hash).toBe('#/')
   })
 
@@ -129,7 +148,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Modelos' }),
     ).toBeDefined()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Transcripciones' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Proyectos' })).toBeNull()
     expect(window.location.hash).toBe('#/modelos')
 
     fireEvent.click(within(nav).getByRole('link', { name: 'Proveedores cloud' }))
@@ -184,7 +203,7 @@ describe('App', () => {
     act(() => {
       window.location.hash = '#/'
     })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Transcripciones' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
   })
 
   it('usa el tema oscuro g100 por defecto y g10 si el sistema prefiere claro', () => {

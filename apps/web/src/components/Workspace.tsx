@@ -12,6 +12,8 @@ import {
 import { cancelJob, messageForFailure, PROCESSABLE_STATES } from '../api/jobs'
 import type { JobView, TranscriptSegment } from '../api/jobs'
 import type { LibraryItem } from '../api/library'
+import { fetchOrganizedLibrary, type LibraryFolder } from '../api/organizedLibrary'
+import { fetchRecordings, type Recording } from '../api/recordings'
 import type { LibraryState } from '../hooks/useLibrary'
 import { listSpeakers, rediarize, type RediarizeRequest, type Speaker } from '../api/speakers'
 import { useJobEvents } from '../hooks/useJobEvents'
@@ -56,6 +58,8 @@ function resolveImported(
   job: JobView,
   seed: ImportResult | null,
   items: readonly LibraryItem[] | undefined,
+  recording: Recording | null,
+  unknownFilename: string,
 ): ImportResult | null {
   if (seed !== null && seed.media.media_asset_id === job.media_asset_id) {
     return seed
@@ -70,9 +74,9 @@ function resolveImported(
     media: {
       media_asset_id: job.media_asset_id,
       project_id: item.project_id,
-      filename: media?.filename ?? item.name,
-      media_type: null,
-      duration_ms: media?.duration_ms ?? null,
+      filename: recording?.filename ?? media?.filename ?? unknownFilename,
+      media_type: recording?.media_type ?? null,
+      duration_ms: recording?.duration_ms ?? media?.duration_ms ?? null,
       sha256: '',
     },
   }
@@ -118,7 +122,41 @@ export function Workspace({
 
   // La duración de una grabación abierta sin medir la mide la forma de onda.
   const [measured, setMeasured] = useState<{ id: string; ms: number } | null>(null)
-  const baseImported = job === null ? null : resolveImported(job, seed, library.phase === 'ready' ? library.items : undefined)
+  const [resolvedRecording, setResolvedRecording] = useState<{ projectId: string; recording: Recording } | null>(null)
+  const [location, setLocation] = useState<{ mediaId: string; folder: LibraryFolder | null } | null>(null)
+  const projectId = job?.project_id
+  const mediaId = job?.media_asset_id
+  const libraryItems = library.phase === 'ready' ? library.items : undefined
+  const knownMedia = libraryItems?.find((item) => item.project_id === projectId)?.media
+  useEffect(() => {
+    if (!mediaId) return
+    const controller = new AbortController()
+    void fetchOrganizedLibrary(controller.signal)
+      .then((snapshot) => {
+        const item = snapshot.recordings.find((candidate) => candidate.media_asset_id === mediaId)
+        if (!item || controller.signal.aborted) return
+        const folder = snapshot.folders.find((candidate) => candidate.id === item.folder_id) ?? null
+        setLocation({ mediaId, folder })
+      })
+      .catch(() => undefined)
+    return () => { controller.abort() }
+  }, [mediaId])
+  useEffect(() => {
+    if (!projectId || !mediaId || seed?.media.media_asset_id === mediaId || knownMedia?.media_asset_id === mediaId) {
+      return
+    }
+    const controller = new AbortController()
+    void fetchRecordings(projectId, controller.signal)
+      .then((recordings) => {
+        const recording = recordings.find((item) => item.media_asset_id === mediaId)
+        if (recording && !controller.signal.aborted) setResolvedRecording({ projectId, recording })
+      })
+      .catch(() => undefined)
+    return () => { controller.abort() }
+  }, [projectId, mediaId, seed?.media.media_asset_id, knownMedia?.media_asset_id])
+  const recording = resolvedRecording !== null && resolvedRecording.projectId === projectId && resolvedRecording.recording.media_asset_id === mediaId
+    ? resolvedRecording.recording : null
+  const baseImported = job === null ? null : resolveImported(job, seed, libraryItems, recording, t('media.unknown'))
   const imported =
     baseImported !== null &&
     baseImported.media.duration_ms === null &&
@@ -325,7 +363,12 @@ export function Workspace({
         <div className="voz-crumbs">
           <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
             <BreadcrumbItem href="#/">{t('work.crumb.home')}</BreadcrumbItem>
-            <BreadcrumbItem isCurrentPage>{imported.project.name}</BreadcrumbItem>
+            {location?.mediaId === imported.media.media_asset_id && location.folder !== null ? (
+              <BreadcrumbItem href={'#/f/' + encodeURIComponent(location.folder.id)}>
+                {location.folder.name}
+              </BreadcrumbItem>
+            ) : null}
+            <BreadcrumbItem isCurrentPage>{imported.media.filename}</BreadcrumbItem>
           </Breadcrumb>
         </div>
         <JobScreen
