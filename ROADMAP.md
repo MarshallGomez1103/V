@@ -368,7 +368,7 @@ are opened and the experimental rating of the runtime/CUDA is not modified.
 - [x] **S5.18** Expose canonical transcription options through a backend query.
 - [x] **S5.19** Implement a basic frontend selector, without the Model Manager.
 - [x] **S5.20** Persist a reproducible selection for job creation.
-- [x] **S5.21** Home with a transcript library: open, rename and delete (`apps/web/src/components/Library.test.tsx`).
+- [x] **S5.21** Home with a transcript library: open, rename and delete (`apps/web/src/components/OrganizedLibrary.test.tsx`).
 - [x] **S5.22** Hash routes with a dedicated link per transcript and Back/reload (`apps/web/src/lib/navigation.test.ts`).
 - [x] **S5.23** The review queue jumps to the segment and the audio (`ReviewQueue.test.tsx`, `SegmentList.test.tsx`).
 - [x] **S5.24** Export with preview, times and grouping by speaker (`apps/web/src/App.flows.test.tsx`).

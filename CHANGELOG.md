@@ -11,6 +11,36 @@ former product name VOZ where they describe it.
 
 ## [Unreleased]
 
+### Added
+
+- Projects in the library: group recordings from any import into named
+  projects, move them with a button or by dragging, and open a project to see
+  its recordings. Moving a recording never copies, moves or deletes its file.
+- Import several recordings at once into a project, with progress per file.
+- Name-based suggestions: V proposes groups of recordings with similar names
+  and creates nothing until you accept one.
+- A Trim action on each recording row: choose the part to transcribe without
+  importing the file again. Start and end can be typed as mm:ss or h:mm:ss.
+- Drop files anywhere on a project screen or an open library project to
+  import them.
+
+### Changed (home screen)
+
+- The home screen lists library projects as cards, older projects as cards and
+  the recordings not placed in any project, instead of a single table.
+- Close server is refused while an upload is running.
+
+### Changed
+
+- Database migration 0012_library_folders adds library projects and their
+  assignments; the database is backed up automatically before it runs.
+  Existing recordings stay where they were.
+- Deleting a library project never deletes recordings. Its import project is
+  removed with it only when that import project holds no recordings and no
+  glossary; otherwise it stays in the project list.
+- A project whose recordings are placed in a library project can no longer be
+  deleted until they are removed from it.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

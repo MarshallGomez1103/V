@@ -90,7 +90,11 @@ tests (see [CHANGELOG.md](CHANGELOG.md) for the verified detail).
   segments the engine flagged as doubtful. The text is never rewritten
   automatically.
 - **Library**: every transcript is saved locally; open, rename or delete it
-  from the home screen. Each transcript has its own permalink.
+  from the home screen. Each transcript has its own permalink. Group
+  recordings into projects (drag them, tick several, add existing ones or
+  accept a name-based suggestion), import many files at once and choose the
+  part of a recording to transcribe. Files are never copied, moved or deleted
+  by organizing.
 - **Export** to TXT, Markdown, SRT, VTT and canonical JSON, with a preview and
   options for timestamps and grouping by speaker.
 - **Model Manager**: installs and removes models on request, adds a compatible
