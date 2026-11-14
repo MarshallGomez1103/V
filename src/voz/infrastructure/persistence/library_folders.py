@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import Engine, RowMapping, delete, insert, select, update
+from sqlalchemy import Connection, Engine, RowMapping, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from voz.application.job_runner import transcript_id_for
@@ -15,6 +15,8 @@ from voz.application.library_folders import (
     FolderNotFound,
     LibraryFolder,
     MediaNotFound,
+    ProjectNotFound,
+    SameFolder,
 )
 from voz.domain.entities.project import Project
 from voz.infrastructure.persistence.schema import (
@@ -170,34 +172,117 @@ class SqliteLibraryFolders:
 
     def delete(self, folder_id: UUID) -> bool:
         with self._engine.begin() as connection:
-            project_id = connection.execute(
-                select(library_folders.c.upload_project_id).where(
-                    library_folders.c.id == str(folder_id)
-                )
-            ).scalar_one_or_none()
-            if project_id is None:
-                raise FolderNotFound
+            return self._remove(connection, folder_id)
+
+    def merge(self, source_id: UUID, target_id: UUID) -> bool:
+        if source_id == target_id:
+            raise SameFolder
+        with self._engine.begin() as connection:
+            for folder_id in (source_id, target_id):
+                if (
+                    connection.execute(
+                        select(library_folders.c.id).where(
+                            library_folders.c.id == str(folder_id)
+                        )
+                    ).first()
+                    is None
+                ):
+                    raise FolderNotFound
             connection.execute(
-                delete(library_folders).where(library_folders.c.id == str(folder_id))
+                update(library_folder_assignments)
+                .where(library_folder_assignments.c.folder_id == str(source_id))
+                .values(folder_id=str(target_id))
             )
-            # The upload project only exists to hold this folder's imports: drop
-            # it with the folder unless it holds media or a glossary.
-            in_use = (
-                connection.execute(
-                    select(media_assets.c.id)
-                    .where(media_assets.c.project_id == project_id)
-                    .limit(1)
-                ).first()
-                or connection.execute(
-                    select(project_glossaries.c.project_id).where(
-                        project_glossaries.c.project_id == project_id
+            return self._remove(connection, source_id)
+
+    def adopt(
+        self, project_id: UUID, folder_id: UUID, key_of: Callable[[str], str]
+    ) -> LibraryFolder:
+        try:
+            with self._engine.begin() as connection:
+                existing = (
+                    connection.execute(
+                        select(library_folders).where(
+                            library_folders.c.upload_project_id == str(project_id)
+                        )
                     )
-                ).first()
+                    .mappings()
+                    .first()
+                )
+                if existing is not None:
+                    return LibraryFolder(
+                        UUID(existing["id"]), existing["name"], project_id
+                    )
+                name = connection.execute(
+                    select(projects.c.name).where(projects.c.id == str(project_id))
+                ).scalar_one_or_none()
+                if name is None:
+                    raise ProjectNotFound
+                connection.execute(
+                    insert(library_folders).values(
+                        id=str(folder_id),
+                        name=name,
+                        name_key=key_of(name),
+                        upload_project_id=str(project_id),
+                    )
+                )
+                # Only audios nobody has organized yet come in: placements stay.
+                loose = (
+                    connection.execute(
+                        select(media_assets.c.id)
+                        .where(media_assets.c.project_id == str(project_id))
+                        .where(
+                            media_assets.c.id.not_in(
+                                select(library_folder_assignments.c.media_asset_id)
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if loose:
+                    connection.execute(
+                        insert(library_folder_assignments),
+                        [
+                            {"media_asset_id": item, "folder_id": str(folder_id)}
+                            for item in loose
+                        ],
+                    )
+                return LibraryFolder(folder_id, name, project_id)
+        except IntegrityError as error:
+            if "UNIQUE constraint failed: library_folders.name_key" in str(error.orig):
+                raise FolderNameConflict from error
+            raise
+
+    def _remove(self, connection: Connection, folder_id: UUID) -> bool:
+        project_id = connection.execute(
+            select(library_folders.c.upload_project_id).where(
+                library_folders.c.id == str(folder_id)
             )
-            if in_use:
-                return False
-            connection.execute(delete(projects).where(projects.c.id == project_id))
-            return True
+        ).scalar_one_or_none()
+        if project_id is None:
+            raise FolderNotFound
+        connection.execute(
+            delete(library_folders).where(library_folders.c.id == str(folder_id))
+        )
+        # The upload project only exists to hold this folder's imports: drop
+        # it with the folder unless it holds media or a glossary.
+        in_use = (
+            connection.execute(
+                select(media_assets.c.id)
+                .where(media_assets.c.project_id == project_id)
+                .limit(1)
+            ).first()
+            or connection.execute(
+                select(project_glossaries.c.project_id).where(
+                    project_glossaries.c.project_id == project_id
+                )
+            ).first()
+        )
+        if in_use:
+            return False
+        connection.execute(delete(projects).where(projects.c.id == project_id))
+        return True
 
     def assign(self, folder_id: UUID | None, media_ids: Sequence[UUID]) -> None:
         ids = list(dict.fromkeys(str(item) for item in media_ids))

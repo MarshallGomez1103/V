@@ -15,6 +15,8 @@ from voz.application.library_folders import (
     LibraryFolder,
     LibraryFolders,
     MediaNotFound,
+    ProjectNotFound,
+    SameFolder,
 )
 from voz.application.projects import InvalidProjectName
 from voz.interfaces.api.errors import api_error
@@ -22,6 +24,14 @@ from voz.interfaces.api.errors import api_error
 
 class FolderRequest(BaseModel):
     name: str
+
+
+class AdoptRequest(BaseModel):
+    project_id: UUID
+
+
+class MergeRequest(BaseModel):
+    target_folder_id: UUID
 
 
 class FolderAssignmentRequest(BaseModel):
@@ -53,6 +63,36 @@ def create_library_folders_router(service: LibraryFolders) -> APIRouter:
         except FolderNameConflict:
             raise api_error(
                 409, "folder_name_conflict", "A folder with this name already exists."
+            ) from None
+
+    @router.post("/folders/adopt")
+    def adopt(body: AdoptRequest) -> dict[str, str]:
+        try:
+            return _folder(service.adopt(body.project_id))
+        except ProjectNotFound:
+            raise api_error(
+                404, "project_not_found", "The project does not exist."
+            ) from None
+        except FolderNameConflict:
+            raise api_error(
+                409, "folder_name_conflict", "A folder with this name already exists."
+            ) from None
+
+    @router.post("/folders/{folder_id}/merge")
+    def merge(folder_id: UUID, body: MergeRequest) -> dict[str, bool]:
+        try:
+            return {
+                "upload_project_deleted": service.merge(
+                    folder_id, body.target_folder_id
+                )
+            }
+        except SameFolder:
+            raise api_error(
+                422, "folder_same", "A folder cannot be merged into itself."
+            ) from None
+        except FolderNotFound:
+            raise api_error(
+                404, "folder_not_found", "The folder does not exist."
             ) from None
 
     @router.patch("/folders/{folder_id}")

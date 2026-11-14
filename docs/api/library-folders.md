@@ -52,6 +52,33 @@ that upload project has no recordings and no glossary
 is kept as an ordinary physical project and appears in the project list
 (`"upload_project_deleted": false`).
 
+## `POST /api/library/folders/adopt`
+
+Body: `{"project_id": "uuid"}`. Returns `200` and the folder object. Makes an
+existing physical project a library project: the folder takes the project's name
+and its upload project is that same project, so nothing is copied or moved. The
+project's recordings that are not organized yet are placed in the new folder;
+recordings already placed in another folder stay there. Calling it again for the
+same project returns the same folder.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 404 | `project_not_found` | The project does not exist. |
+| 409 | `folder_name_conflict` | A project already has this name. |
+
+## `POST /api/library/folders/{folder_id}/merge`
+
+Body: `{"target_folder_id": "uuid"}`. Returns `200` with
+`{"upload_project_deleted": true | false}`. Every recording of the folder moves to
+the target and the source folder is removed, in one transaction; files and
+transcripts are never deleted. The source's upload project is dropped only when
+it has no recordings and no glossary, as in a deletion.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 404 | `folder_not_found` | The source or the target does not exist. |
+| 422 | `folder_same` | The source and the target are the same folder. |
+
 ## `PUT /api/library/folder-assignment`
 
 Body: `{"media_asset_ids": ["uuid"], "folder_id": "uuid"}`. Returns `204` with
