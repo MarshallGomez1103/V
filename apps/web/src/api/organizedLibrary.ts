@@ -62,6 +62,21 @@ export async function saveLibraryFolder(name: string, id?: string): Promise<Libr
 export async function deleteLibraryFolder(id: string): Promise<void> {
   await request('/api/library/folders/' + encodeURIComponent(id), { method: 'DELETE' })
 }
+/** Makes an older project a library project (same project; its loose audios come in). */
+export async function adoptProject(projectId: string): Promise<LibraryFolder> {
+  const response = await request('/api/library/folders/adopt', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project_id: projectId }),
+  })
+  const body: unknown = await response.json().catch(() => null)
+  if (!folder(body)) throw new OrganizedLibraryError('invalid_response')
+  return body
+}
+/** Moves every audio of one library project into another and removes the source project. */
+export async function mergeLibraryFolders(sourceId: string, targetId: string): Promise<void> {
+  await request('/api/library/folders/' + encodeURIComponent(sourceId) + '/merge', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target_folder_id: targetId }),
+  })
+}
 export async function assignLibraryFolder(mediaAssetIds: string[], folderId: string | null): Promise<void> {
   await request('/api/library/folder-assignment', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },

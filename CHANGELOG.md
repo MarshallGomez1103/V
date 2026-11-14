@@ -23,6 +23,14 @@ former product name VOZ where they describe it.
   importing the file again. Start and end can be typed as mm:ss or h:mm:ss.
 - Drop files anywhere on a project screen or an open library project to
   import them.
+- The Move menu of loose recordings lists every project shown on Home, including
+  older ones, and offers a New project option that creates it and moves the
+  ticked recordings in one step. An older project becomes a library project
+  when it is chosen (same project, nothing copied).
+- Merge a project into another: all its recordings move to the chosen project
+  and the source stops existing. Files and transcripts are never deleted.
+  Routes `POST /api/library/folders/adopt` and
+  `POST /api/library/folders/{folder_id}/merge`.
 
 ### Changed (home screen)
 

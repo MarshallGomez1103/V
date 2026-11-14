@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { IconButton, Modal, TextInput } from '@carbon/react'
-import { Edit, Folder, TrashCan } from '@carbon/icons-react'
+import { Edit, Folder, Merge, TrashCan } from '@carbon/icons-react'
 
 import { deleteProject, renameProject, type LibraryItem } from '../api/library'
 import { ProjectError } from '../api/projects'
@@ -141,10 +141,12 @@ interface ProjectCardsProps {
   count: (item: LibraryItem) => number
   onOpen: (item: LibraryItem) => void
   onReload: () => void
+  /** Opens the merge dialog for a project (it becomes a library project first). */
+  onMerge?: (item: LibraryItem) => void
 }
 
 /** One card per project that is not a folder, with the same open action plus rename and delete. */
-export function ProjectCards({ items, count, onOpen, onReload }: ProjectCardsProps) {
+export function ProjectCards({ items, count, onOpen, onReload, onMerge }: ProjectCardsProps) {
   const { t, tn } = useI18n()
   const [renaming, setRenaming] = useState<LibraryItem | null>(null)
   const [deleting, setDeleting] = useState<LibraryItem | null>(null)
@@ -158,6 +160,7 @@ export function ProjectCards({ items, count, onOpen, onReload }: ProjectCardsPro
             <span className="voz-organized__folder-count">{tn('organized.folder.count', count(item))}</span>
           </button>
           <div className="voz-organized__project-actions">
+            {onMerge ? <IconButton kind="ghost" size="sm" label={t('organized.merge.named', { name: item.name })} onClick={() => { onMerge(item) }}><Merge /></IconButton> : null}
             <IconButton kind="ghost" size="sm" label={t('lib.rename.named', { name: item.name })} onClick={() => { setRenaming(item) }}><Edit /></IconButton>
             <IconButton kind="ghost" size="sm" label={t('lib.delete.named', { name: item.name })} onClick={() => { setDeleting(item) }}><TrashCan /></IconButton>
           </div>

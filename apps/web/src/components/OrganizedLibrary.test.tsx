@@ -692,6 +692,19 @@ function stubOrganized(initial: OrganizedRecording[], initialFolders = folders, 
       currentFolders = [...currentFolders, created]
       return Promise.resolve(json(created))
     }
+    if (url === '/api/library/folders/adopt') {
+      const adopted = { id: 'f-old', name: 'Entrevista vieja', upload_project_id: (body as { project_id: string }).project_id }
+      currentFolders = [...currentFolders, adopted]
+      current = current.map((item) => item.project_id === adopted.upload_project_id && item.folder_id === null ? { ...item, folder_id: 'f-old' } : item)
+      return Promise.resolve(json(adopted))
+    }
+    if (url.endsWith('/merge') && method === 'POST') {
+      const source = url.split('/')[4]
+      const { target_folder_id } = body as { target_folder_id: string }
+      current = current.map((item) => item.folder_id === source ? { ...item, folder_id: target_folder_id } : item)
+      currentFolders = currentFolders.filter((item) => item.id !== source)
+      return Promise.resolve(json({ upload_project_deleted: false }))
+    }
     if (url === '/api/library/folders/f-new' && method === 'DELETE') {
       currentFolders = currentFolders.filter((item) => item.id !== 'f-new')
       return Promise.resolve(new Response(null, { status: 204 }))
@@ -1095,4 +1108,86 @@ it('opens a recording of unknown duration too, so the trim screen can explain wh
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTrim={onTrim} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Recortar uno.wav' }))
   expect((onTrim.mock.lastCall?.[0] as ImportResult).media.duration_ms).toBeNull()
+})
+
+it('offers "Nuevo proyecto…" as a destination, so audios can be moved when no project is a folder yet', async () => {
+  const { writes } = stubOrganized(sorted, [])
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
+  await screen.findByText('Clase 1.wav')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar Clase 1.wav' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar Clase 2.wav' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Mover a' }), { target: { value: 'new' } })
+  const dialog = await screen.findByRole('dialog', { name: 'Nuevo proyecto' })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Entrevistas' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Crear proyecto' }))
+  await screen.findByText('2 audios movidos a Entrevistas')
+  expect(writes().map((call) => [call.method, call.url, call.body])).toEqual([
+    ['POST', '/api/library/folders', { name: 'Entrevistas' }],
+    ['PUT', '/api/library/folder-assignment', { media_asset_ids: ['m1', 'm2'], folder_id: 'f-new' }],
+  ])
+  expect(screen.queryByText('Clase 1.wav')).toBeNull()
+  expect(screen.getByText('Sola.wav')).toBeDefined()
+})
+
+// Older projects (not folders yet) are destinations too; picking one turns it into a project first.
+const oldRecordings = [
+  { ...recordings[0]!, media_asset_id: 'o1', filename: 'Suelto.wav', project_id: 'p-x' },
+  { ...recordings[1]!, media_asset_id: 'o2', filename: 'Vieja.wav', project_id: 'p-old' },
+]
+const calls = (writes: () => { url: string; method: string; body: unknown }[]) => writes().map((call) => [call.method, call.url, call.body])
+
+it('lists every project shown on Home in "Mover a" and adopts an older one before moving', async () => {
+  const { writes } = stubOrganized(oldRecordings)
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
+  await screen.findByText('Suelto.wav')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar Suelto.wav' }))
+  const options = within(screen.getByRole('combobox', { name: 'Mover a' })).getAllByRole('option').map((option) => option.textContent)
+  expect(options).toEqual(['Elige un destino', 'Nuevo proyecto…', 'Clases', 'Entrevista vieja'])
+  fireEvent.change(screen.getByRole('combobox', { name: 'Mover a' }), { target: { value: 'p:p-old' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Mover seleccionados' }))
+  await screen.findByText('1 audio movido a Entrevista vieja')
+  expect(calls(writes)).toEqual([
+    ['POST', '/api/library/folders/adopt', { project_id: 'p-old' }],
+    ['PUT', '/api/library/folder-assignment', { media_asset_ids: ['o1'], folder_id: 'f-old' }],
+  ])
+})
+
+it('hides an older project whose audios are all organized, and does not offer it as a destination', async () => {
+  const placed = [{ ...oldRecordings[1]!, folder_id: 'f1' }, oldRecordings[0]!]
+  stubOrganized(placed)
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
+  await screen.findByText('Suelto.wav')
+  expect(screen.queryByRole('button', { name: 'Abrir proyecto Entrevista vieja' })).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar Suelto.wav' }))
+  expect(within(screen.getByRole('combobox', { name: 'Mover a' })).queryByRole('option', { name: 'Entrevista vieja' })).toBeNull()
+})
+
+it('merges a project into another from its own page and goes back to Home', async () => {
+  const { writes } = stubOrganized([{ ...oldRecordings[0]!, folder_id: 'f1' }], [...folders, { id: 'f2', name: 'Otros', upload_project_id: 'p-o' }])
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} initialFolderId="f1" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Combinar en otro proyecto…' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Combinar «Clases» en otro proyecto' })
+  expect(within(dialog).getByRole('button', { name: 'Combinar' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.change(within(dialog).getByRole('combobox', { name: 'Combinar en' }), { target: { value: 'f2' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Combinar' }))
+  await screen.findByText('«Clases» combinado en «Otros»')
+  expect(calls(writes)).toEqual([['POST', '/api/library/folders/f1/merge', { target_folder_id: 'f2' }]])
+  expect(screen.queryByRole('button', { name: 'Abrir proyecto Clases' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Abrir proyecto Otros' })).toBeDefined()
+})
+
+it('merges an older project card into a project: it becomes a project and then merges', async () => {
+  const { writes } = stubOrganized(oldRecordings)
+  const onReloadProjects = vi.fn()
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onReloadProjects={onReloadProjects} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Combinar Entrevista vieja en otro proyecto' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Combinar «Entrevista vieja» en otro proyecto' })
+  fireEvent.change(within(dialog).getByRole('combobox', { name: 'Combinar en' }), { target: { value: 'f1' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Combinar' }))
+  await screen.findByText('«Entrevista vieja» combinado en «Clases»')
+  expect(calls(writes)).toEqual([
+    ['POST', '/api/library/folders/adopt', { project_id: 'p-old' }],
+    ['POST', '/api/library/folders/f-old/merge', { target_folder_id: 'f1' }],
+  ])
+  expect(onReloadProjects).toHaveBeenCalled()
 })
