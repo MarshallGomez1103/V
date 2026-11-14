@@ -1,7 +1,9 @@
 """Protect placed recordings before a project can erase files."""
 
+from collections.abc import Sequence
 from pathlib import Path
 from unittest.mock import Mock
+from uuid import UUID
 
 import pytest
 
@@ -73,10 +75,10 @@ def test_assignment_and_project_deletion_share_the_gate(tmp_path: Path) -> None:
     entered, resume = Event(), Event()
     original_assign = store.assign
 
-    def slow_assign(folder_id, ids):
+    def slow_assign(folder_id: UUID | None, media_ids: Sequence[UUID]) -> None:
         entered.set()
         assert resume.wait(3)
-        original_assign(folder_id, ids)
+        original_assign(folder_id, media_ids)
 
     store.assign = slow_assign
     files = Mock()

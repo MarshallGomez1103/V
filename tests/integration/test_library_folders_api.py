@@ -1,6 +1,7 @@
 """Check folder HTTP adapters with real SQLite services."""
 
 from pathlib import Path
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -24,6 +25,10 @@ from voz.interfaces.api.library_folders import (
 )
 
 
+def _code(error: HTTPException) -> str:
+    return cast("dict[str, str]", error.detail)["code"]
+
+
 def test_routes_translate_folder_operations_and_errors(tmp_path: Path) -> None:
     engine = create_sqlite_engine((tmp_path / "voz.db").absolute())
     upgrade_to_head(engine)
@@ -32,8 +37,8 @@ def test_routes_translate_folder_operations_and_errors(tmp_path: Path) -> None:
     asset = MediaAsset(project.id, "a" * 64, "one.wav", 12)
     SqliteMediaAssetRepository(engine).add(asset)
     router = create_library_folders_router(LibraryFolders(SqliteLibraryFolders(engine)))
-    routes = {
-        (route.path, next(iter(route.methods))): route.endpoint
+    routes: dict[tuple[str, str], Any] = {
+        (route.path, sorted(route.methods or ())[0]): route.endpoint
         for route in router.routes
         if isinstance(route, APIRoute)
     }
@@ -44,7 +49,7 @@ def test_routes_translate_folder_operations_and_errors(tmp_path: Path) -> None:
     folder = create(FolderRequest(name="Topic"))
     with pytest.raises(HTTPException) as conflict:
         create(FolderRequest(name="topic"))
-    assert (conflict.value.status_code, conflict.value.detail["code"]) == (
+    assert (conflict.value.status_code, _code(conflict.value)) == (
         409,
         "folder_name_conflict",
     )
@@ -57,7 +62,7 @@ def test_routes_translate_folder_operations_and_errors(tmp_path: Path) -> None:
         assign(
             FolderAssignmentRequest(folder_id=folder["id"], media_asset_ids=[uuid4()])
         )
-    assert (missing.value.status_code, missing.value.detail["code"]) == (
+    assert (missing.value.status_code, _code(missing.value)) == (
         404,
         "media_not_found",
     )
