@@ -87,6 +87,11 @@ class Outcome:
         assert not self._thread.is_alive()
 
 
+class NothingPlaced:
+    def has_placed_recordings(self, project_id: UUID) -> bool:
+        return False
+
+
 def build_create(
     gate: AdmissionGate,
     *,
@@ -166,9 +171,9 @@ def test_job_created_while_a_project_is_deleted_is_refused_not_lost() -> None:
                 jobs.items.pop(job_id)  # ON DELETE CASCADE
             return True
 
-    DeleteProject(projects, jobs, Files(), Records(), admission=gate).execute(
-        PROJECT.id
-    )
+    DeleteProject(
+        projects, jobs, Files(), Records(), admission=gate, organized=NothingPlaced()
+    ).execute(PROJECT.id)
     late.finish()
 
     assert finished_early == [False]  # the POST waited for the delete
@@ -204,7 +209,12 @@ def test_project_deleted_while_a_job_is_created_is_busy() -> None:
                 deletion.append(
                     Outcome(
                         lambda: DeleteProject(
-                            projects, self, Files(), Records(), admission=gate
+                            projects,
+                            self,
+                            Files(),
+                            Records(),
+                            admission=gate,
+                            organized=NothingPlaced(),
                         ).execute(PROJECT.id)
                     )
                 )

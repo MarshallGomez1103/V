@@ -143,7 +143,8 @@
 - Rollback: stop V, restore the `voz-0010_synthesis_request_hash-<timestamp>`
   backup, start the previous version. Ranges and queues created after the
   upgrade are lost; recordings, transcripts and files are not.
-- The folder migration proposed in ADR-0012 becomes `0012_project_folders`.
+- The nested-folder migration proposed in ADR-0012 is renumbered after
+  `0012_library_folders` (see ADR-0016).
 
 ### 8. HTTP contract
 

@@ -352,3 +352,11 @@ this ADR stays **Proposed**.
   ADR-0015, with the `Recording` shape of section 4 and without `folder_id`.
   The folders work adds `folder_id` to that response and to the project screen;
   it does not create the route again.
+
+## Amendment: library-wide folders
+
+[ADR-0016](0016-library-folders.md) adds a separate, flat library-wide
+organization for individual recordings. Its migration uses revision
+`0012_library_folders`. The nested project folders described above remain
+proposed and require a later migration revision; the earlier references to
+`0012_project_folders` are historical and must not be used as the next revision.

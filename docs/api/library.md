@@ -1,8 +1,9 @@
 # Library, media info, rename and delete projects
 
 Local (`127.0.0.1`). Errors have the shape `{"detail": {"code", "message"}}`; no
-host paths. Common rules: [README.md](README.md). The library is the home screen:
-one row per project.
+host paths. Common rules: [README.md](README.md). The endpoint below returns
+one row per project. The home screen also uses the recording-level
+[organized library](library-folders.md).
 
 ## `GET /api/library` (CP-A1)
 
@@ -110,6 +111,7 @@ stays intact and can be retried (file deletion is idempotent).
 | 403 | `project_delete_forbidden` | the header `X-VOZ-Action: delete-project` is missing |
 | 404 | `project_not_found` | the project does not exist |
 | 409 | `project_busy` | some job of the project is not terminal (`QUEUED` … `PERSISTING`, `CANCELLING`); cancel it and wait |
+| 409 | `project_has_organized_recordings` | the project is the upload project of a library project or has recordings assigned to one; remove the library project or the assignments before deleting it |
 | 500 | `project_delete_failed` | the files could not be deleted; nothing was deleted from the database |
 
 The model cache and the Buzz cache are never touched (they do not belong to the

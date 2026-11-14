@@ -10,6 +10,7 @@ from uuid import UUID
 
 from voz.application.admission import AdmissionGate
 from voz.application.ports.project_deletion import (
+    OrganizedRecordingLookup,
     ProjectFileEraser,
     ProjectRecordEraser,
 )
@@ -76,6 +77,10 @@ class ProjectDeleteFailed(RuntimeError):
     """The project's files could not be deleted; nothing else was removed."""
 
 
+class ProjectHasOrganizedRecordings(RuntimeError):
+    """The project has recordings placed in library folders."""
+
+
 @dataclass(frozen=True, slots=True)
 class RenameProject:
     projects: ProjectRepository
@@ -107,6 +112,9 @@ class DeleteProject:
     admission: AdmissionGate = field(default_factory=AdmissionGate)
     """Shared with job creation; the default is a private gate."""
 
+    organized: OrganizedRecordingLookup = field(kw_only=True)
+    """Required: leaving it out would silently disable the placed-recordings guard."""
+
     def execute(self, project_id: UUID) -> None:
         with self.admission.hold():
             self._delete(project_id)
@@ -114,6 +122,8 @@ class DeleteProject:
     def _delete(self, project_id: UUID) -> None:
         if self.projects.get(project_id) is None:
             raise ProjectNotFound(str(project_id))
+        if self.organized.has_placed_recordings(project_id):
+            raise ProjectHasOrganizedRecordings(str(project_id))
         if any(
             not job.state.is_terminal for job in self.jobs.list_by_project(project_id)
         ):
@@ -136,6 +146,7 @@ __all__ = [
     "ListProjects",
     "ProjectBusy",
     "ProjectDeleteFailed",
+    "ProjectHasOrganizedRecordings",
     "RenameProject",
     "normalize_project_name",
 ]

@@ -389,6 +389,8 @@ synthesized_audio = Table(
 )
 
 __all__ = [
+    "library_folder_assignments",
+    "library_folders",
     "media_assets",
     "metadata",
     "project_glossaries",
@@ -406,3 +408,36 @@ __all__ = [
     "transcripts",
     "words",
 ]
+
+# Virtual library organization does not alter physical project ownership.
+library_folders = Table(
+    "library_folders",
+    metadata,
+    Column("id", String(36), primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("name_key", Text, nullable=False, unique=True),
+    Column(
+        "upload_project_id",
+        String(36),
+        ForeignKey("projects.id", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    ),
+)
+library_folder_assignments = Table(
+    "library_folder_assignments",
+    metadata,
+    Column(
+        "media_asset_id",
+        String(36),
+        ForeignKey("media_assets.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "folder_id",
+        String(36),
+        ForeignKey("library_folders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    ),
+)

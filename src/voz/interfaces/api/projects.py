@@ -20,6 +20,7 @@ from voz.application.projects import (
     ListProjects,
     ProjectBusy,
     ProjectDeleteFailed,
+    ProjectHasOrganizedRecordings,
     RenameProject,
 )
 from voz.domain.entities.project import Project
@@ -174,6 +175,15 @@ def create_projects_router(
                         "code": "project_busy",
                         "message": "A job of this project is still running. "
                         "Cancel it or wait for it to finish.",
+                    },
+                ) from None
+            except ProjectHasOrganizedRecordings:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "project_has_organized_recordings",
+                        "message": "Delete the linked folder and move this project's "
+                        "recordings out of other folders before deleting the project.",
                     },
                 ) from None
             except ProjectDeleteFailed:

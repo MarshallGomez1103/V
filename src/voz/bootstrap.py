@@ -40,6 +40,7 @@ from voz.application.import_media import ImportMedia
 from voz.application.job_runner import JobRunner
 from voz.application.job_status import job_has_transcript
 from voz.application.library import ListLibrary
+from voz.application.library_folders import LibraryFolders
 from voz.application.list_recordings import ListRecordings
 from voz.application.model_manager import ListModels, RemoveModel
 from voz.application.model_tasks import ModelTaskRunner
@@ -184,6 +185,7 @@ from voz.infrastructure.model_storage import FileSystemModelStore
 from voz.infrastructure.paths import VozPaths, resolve_voz_paths
 from voz.infrastructure.persistence.database import create_sqlite_engine
 from voz.infrastructure.persistence.library import SqliteLibraryReader
+from voz.infrastructure.persistence.library_folders import SqliteLibraryFolders
 from voz.infrastructure.persistence.migrate import BACKUPS_DIRECTORY, upgrade_to_head
 from voz.infrastructure.persistence.project_glossaries import (
     SqliteProjectGlossaryRepository,
@@ -224,6 +226,7 @@ from voz.interfaces.api.job_events import create_job_events_router
 from voz.interfaces.api.job_views import job_view as job_view_without_selection
 from voz.interfaces.api.jobs import create_jobs_router, job_view
 from voz.interfaces.api.library import create_library_router
+from voz.interfaces.api.library_folders import create_library_folders_router
 from voz.interfaces.api.media import create_media_router
 from voz.interfaces.api.media_stream import create_media_stream_router
 from voz.interfaces.api.model_tasks import create_model_tasks_router
@@ -382,6 +385,7 @@ def create_app(
     projects = SqliteProjectRepository(resolved_engine)
     # One gate for every check-then-act on active jobs (V0-09c).
     admission = AdmissionGate()
+    folder_store = SqliteLibraryFolders(resolved_engine)
     compute_slot = ComputeSlot()
     glossaries = SqliteProjectGlossaryRepository(resolved_engine)
     media_assets = SqliteMediaAssetRepository(resolved_engine)
@@ -800,7 +804,12 @@ def create_app(
             ),
             rename=RenameProject(projects),
             delete=DeleteProject(
-                projects, jobs, media_storage, projects, admission=admission
+                projects,
+                jobs,
+                media_storage,
+                projects,
+                admission=admission,
+                organized=folder_store,
             ),
         )
     )
@@ -811,6 +820,9 @@ def create_app(
     )
     application.include_router(
         create_library_router(ListLibrary(SqliteLibraryReader(resolved_engine)))
+    )
+    application.include_router(
+        create_library_folders_router(LibraryFolders(folder_store, admission))
     )
     application.include_router(create_quality_profiles_router())
     application.include_router(

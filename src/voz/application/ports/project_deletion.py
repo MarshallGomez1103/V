@@ -6,6 +6,10 @@ from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 
+class OrganizedRecordingLookup(Protocol):
+    def has_placed_recordings(self, project_id: UUID) -> bool: ...
+
+
 @runtime_checkable
 class ProjectFileEraser(Protocol):
     """Remove everything a project keeps on disk (originals and derivatives)."""

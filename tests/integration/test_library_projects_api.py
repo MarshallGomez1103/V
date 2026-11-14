@@ -40,6 +40,7 @@ from voz.domain.entities.transcription_job import (
 from voz.infrastructure.media_storage import FileSystemMediaStorage
 from voz.infrastructure.persistence.database import create_sqlite_engine
 from voz.infrastructure.persistence.library import SqliteLibraryReader
+from voz.infrastructure.persistence.library_folders import SqliteLibraryFolders
 from voz.infrastructure.persistence.migrate import upgrade_to_head
 from voz.infrastructure.persistence.project_glossaries import (
     SqliteProjectGlossaryRepository,
@@ -196,7 +197,13 @@ def env(tmp_path: Path) -> Iterator[Env]:
             CreateProject(projects),
             ListProjects(projects),
             rename=RenameProject(projects),
-            delete=DeleteProject(projects, jobs, storage, projects),
+            delete=DeleteProject(
+                projects,
+                jobs,
+                storage,
+                projects,
+                organized=SqliteLibraryFolders(engine),
+            ),
         )
     )
     app.include_router(create_library_router(ListLibrary(SqliteLibraryReader(engine))))

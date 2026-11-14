@@ -90,7 +90,7 @@ def test_upgrade_keeps_existing_selections_as_whole_recording(
 
     upgrade_to_head(engine, backups)
 
-    assert current_revision(engine) == head_revision() == REVISION
+    assert current_revision(engine) == head_revision()
     selection = SqliteTranscriptionJobSelectionRepository(engine).get(UUID(JOB))
     assert selection is not None
     assert selection.clip is None
