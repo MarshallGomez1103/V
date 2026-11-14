@@ -57,3 +57,19 @@ export function trimSummary(startMs: number, endMs: number, totalMs: number) {
     omitted: formatTrimTime(totalMs - (endMs - startMs)),
   }
 }
+
+/**
+ * Milliseconds for a typed `mm:ss` or `h:mm:ss`, or `null` if it is not a clock time.
+ * The displayed total is rounded to the second, so typing it back means "to the end".
+ */
+export function parseTrimTime(text: string, durationMs: number): number | null {
+  const match = /^(?:(\d+):([0-5]\d)|(\d+):([0-5]\d):([0-5]\d))$/.exec(text.trim())
+  if (match === null) {
+    return null
+  }
+  const seconds =
+    match[1] !== undefined
+      ? Number(match[1]) * 60 + Number(match[2])
+      : Number(match[3]) * 3600 + Number(match[4]) * 60 + Number(match[5])
+  return seconds === Math.round(durationMs / 1000) ? durationMs : seconds * 1000
+}

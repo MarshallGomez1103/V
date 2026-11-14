@@ -1,9 +1,10 @@
-import { useId, type CSSProperties, type KeyboardEvent } from 'react'
+import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Button } from '@carbon/react'
 
 import { useI18n } from '../i18n/i18n'
 import {
   formatTrimTime,
+  parseTrimTime,
   TRIM_STEP_MS,
   trimSummary,
   validateTrim,
@@ -30,7 +31,7 @@ function fill(ms: number, durationMs: number): CSSProperties {
   return { '--voz-fill': String(durationMs > 0 ? (ms / durationMs) * 100 : 0) + '%' } as CSSProperties
 }
 
-/** Inicio y fin del tramo a transcribir: deslizadores nativos con paso de 100 ms. */
+/** Inicio y fin del tramo a transcribir: deslizadores nativos con paso de 100 ms y tiempos escritos en mm:ss. */
 export function TrimControls({
   durationMs,
   value,
@@ -46,9 +47,12 @@ export function TrimControls({
   const range = value ?? { startMs: 0, endMs: total }
   const error = known && value !== null ? validateTrim(range.startMs, range.endMs, total) : null
   const off = disabled || !known
+  // Texto a medio escribir de un campo; mientras exista, manda sobre el tiempo del deslizador.
+  const [draft, setDraft] = useState<{ key: 'start' | 'end'; text: string; invalid: boolean } | null>(null)
 
   // Un tramo que cubre toda la grabación vuelve a ser «sin recorte».
   const emit = (startMs: number, endMs: number) => {
+    setDraft(null)
     onChange(startMs <= 0 && endMs >= total ? null : { startMs, endMs })
   }
   // El range nativo no llega a un `max` que no sea múltiplo del paso: el último paso vale «hasta el final».
@@ -62,6 +66,20 @@ export function TrimControls({
     if (sign !== 0) {
       event.preventDefault()
       set(snap(current + sign * TRIM_STEP_MS))
+    }
+  }
+
+  const commit = (key: 'start' | 'end') => {
+    if (draft?.key !== key) {
+      return
+    }
+    const ms = parseTrimTime(draft.text, total)
+    if (ms === null) {
+      setDraft({ ...draft, invalid: true })
+    } else if (key === 'start') {
+      emit(ms, range.endMs)
+    } else {
+      emit(range.startMs, ms)
     }
   }
 
@@ -84,9 +102,32 @@ export function TrimControls({
         }}
         onKeyDown={arrows(ms, set)}
       />
-      <output htmlFor={id + key} className="voz-trim__time">
-        {formatTrimTime(ms)}
-      </output>
+      <label htmlFor={id + key + 'time'} className="cds--visually-hidden">
+        {t(key === 'start' ? 'trim.start.typed' : 'trim.end.typed')}
+      </label>
+      <input
+        id={id + key + 'time'}
+        type="text"
+        className="voz-trim__time"
+        inputMode="numeric"
+        autoComplete="off"
+        spellCheck={false}
+        value={draft?.key === key ? draft.text : formatTrimTime(ms)}
+        disabled={off}
+        aria-invalid={draft?.key === key && draft.invalid ? true : undefined}
+        onChange={(event) => {
+          setDraft({ key, text: event.currentTarget.value, invalid: false })
+        }}
+        onBlur={() => { commit(key) }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            commit(key)
+          } else if (event.key === 'Escape') {
+            setDraft(null)
+          }
+        }}
+      />
     </div>
   )
 
@@ -130,6 +171,7 @@ export function TrimControls({
             {t('trim.clear')}
           </Button>
         </div>
+        {draft?.invalid ? <Notice kind="error" title={t('trim.error.format')} /> : null}
         {error !== null ? (
           <Notice kind="error" title={t(`trim.error.${error}`)} />
         ) : known ? (

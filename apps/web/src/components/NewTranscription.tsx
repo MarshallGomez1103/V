@@ -23,6 +23,10 @@ interface NewTranscriptionProps {
   header: ReactNode
   /** Grabación ya importada con la que se abre (p. ej. «Ajustar» tras un fallo). */
   initialImported?: ImportResult | null
+  /** Tramo con el que se abre la grabación (el último elegido para ella); `null` = completa. */
+  initialTrim?: TrimRange | null
+  /** Avisa de cada cambio de tramo de la grabación; `null` = sin recorte. */
+  onTrimChange?: (mediaAssetId: string, range: TrimRange | null) => void
   /** Cambia cuando se instala o quita un modelo: refresca las opciones de motor. */
   modelsVersion: number
   onCreated: (job: JobView, imported: ImportResult) => void
@@ -42,6 +46,8 @@ function describeJobError(error: unknown): string {
 export function NewTranscription({
   header,
   initialImported = null,
+  initialTrim = null,
+  onTrimChange,
   modelsVersion,
   onCreated,
 }: NewTranscriptionProps) {
@@ -62,7 +68,13 @@ export function NewTranscription({
   const { seekToMs, seekNonce, stopAtMs, seek } = useSeek()
   // Tramo a transcribir; null = grabación completa. La duración es la que midió
   // el servidor al importar: sin ella el servidor rechaza cualquier recorte.
-  const [trim, setTrim] = useState<TrimRange | null>(null)
+  const [trim, setTrim] = useState<TrimRange | null>(initialImported === null ? null : initialTrim)
+  const changeTrim = (range: TrimRange | null) => {
+    setTrim(range)
+    if (imported !== null) {
+      onTrimChange?.(imported.media.media_asset_id, range)
+    }
+  }
   const serverDurationMs = imported?.media.duration_ms ?? null
   const trimInvalid =
     trim !== null &&
@@ -171,9 +183,9 @@ export function NewTranscription({
               stopAtMs={stopAtMs}
               range={trim}
               onChangeFile={() => {
+                changeTrim(null)
                 setImported(null)
                 setOptionId(null)
-                setTrim(null)
               }}
             />
           </Column>
@@ -182,7 +194,7 @@ export function NewTranscription({
               durationMs={serverDurationMs}
               value={trim}
               currentMs={currentMs}
-              onChange={setTrim}
+              onChange={changeTrim}
               onSeek={seek}
               disabled={creating}
             />

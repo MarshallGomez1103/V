@@ -7,7 +7,7 @@
 
 .voz-trim__field {
   display: grid;
-  grid-template-columns: 4rem 1fr 5rem;
+  grid-template-columns: 4rem 1fr 5.5rem;
   align-items: center;
   gap: $spacing-04;
 
@@ -31,7 +31,28 @@
 .voz-trim__time {
   @include type-style('code-01');
 
+  inline-size: 100%;
+  block-size: 2rem;
+  padding: 0 $spacing-03;
+  border: 0;
+  border-block-end: 1px solid $border-strong;
+  background: $field;
+  color: $text-primary;
   text-align: end;
+
+  &:focus {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+
+  &[aria-invalid='true'] {
+    outline: 2px solid $support-error;
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    color: $text-disabled;
+  }
 }
 
 .voz-trim__actions {

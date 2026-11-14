@@ -8,6 +8,8 @@ export const trim = {
   ],
   'trim.start': ['Inicio', 'Start'],
   'trim.end': ['Fin', 'End'],
+  'trim.start.typed': ['Inicio (mm:ss)', 'Start (mm:ss)'],
+  'trim.end.typed': ['Fin (mm:ss)', 'End (mm:ss)'],
   'trim.startHere': ['Inicio aquí', 'Start here'],
   'trim.endHere': ['Fin aquí', 'End here'],
   'trim.play': ['Reproducir tramo', 'Play range'],
@@ -36,6 +38,18 @@ export const trim = {
   'trim.error.out_of_range': [
     'El tramo queda fuera de la grabación.',
     'The range falls outside the recording.',
+  ],
+  'trim.error.format': [
+    'Escribe el tiempo como mm:ss, por ejemplo 01:30.',
+    'Type the time as mm:ss, for example 01:30.',
+  ],
+  'trim.open': ['Recortar', 'Trim'],
+  'trim.open.named': ['Recortar {name}', 'Trim {name}'],
+  'trim.column': ['Recorte', 'Trim'],
+  'trim.row': ['Tramo {start}–{end}', 'Range {start}–{end}'],
+  'trim.queueNote': [
+    'El tramo se usa al pulsar «Transcribir» en la pantalla de recorte; la cola transcribe grabaciones completas.',
+    'The range is used when you press “Transcribe” on the trim screen; the queue transcribes whole recordings.',
   ],
   'trim.blocked': ['Corrige el tramo para empezar.', 'Fix the range to start.'],
 } as const satisfies Catalog

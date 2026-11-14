@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clipOf, formatTrimTime, trimSummary, validateTrim } from './trimRange'
+import { clipOf, formatTrimTime, parseTrimTime, trimSummary, validateTrim } from './trimRange'
 
 describe('validateTrim', () => {
   it('rechaza un tramo vacío o invertido', () => {
@@ -49,5 +49,28 @@ describe('formatTrimTime y trimSummary', () => {
       total: '12:00',
       omitted: '07:00',
     })
+  })
+})
+
+describe('parseTrimTime', () => {
+  it('reads mm:ss and h:mm:ss into milliseconds', () => {
+    expect(parseTrimTime('00:00', 600000)).toBe(0)
+    expect(parseTrimTime('1:05', 600000)).toBe(65000)
+    expect(parseTrimTime('10:30', 6000000)).toBe(630000)
+    expect(parseTrimTime('1:02:03', 7200000)).toBe(3723000)
+    expect(parseTrimTime('  02:00  ', 600000)).toBe(120000)
+  })
+
+  it('rejects anything that is not a clock time', () => {
+    for (const text of ['', ' ', 'abc', '12', '1:2', '1:60', '1:02:60', '1:2:03', '-1:00', '1:00:00:00', '1.5:00', '1:00 pm'])
+      expect(parseTrimTime(text, 7200000), text).toBeNull()
+  })
+
+  it('treats a time within a second of the displayed total as the end', () => {
+    // 65 600 ms is displayed as 01:06; typing that back must mean "to the end", not out of range.
+    expect(parseTrimTime('01:06', 65600)).toBe(65600)
+    expect(formatTrimTime(65600)).toBe('01:06')
+    // Not a snap for times that are clearly before the end.
+    expect(parseTrimTime('01:04', 65600)).toBe(64000)
   })
 })

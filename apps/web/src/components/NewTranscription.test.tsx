@@ -161,4 +161,35 @@ describe('NewTranscription tramo', () => {
     await waitFor(() => { expect(createJob).toHaveBeenCalledOnce() })
     expect(vi.mocked(createJob).mock.calls[0]?.[0]).not.toHaveProperty('clip')
   })
+
+  it('opens with a remembered range and sends it as the clip', async () => {
+    render(<NewTranscription header={null} modelsVersion={0} initialImported={LONG} initialTrim={{ startMs: 5000, endMs: 20_000 }} onCreated={vi.fn()} />)
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Inicio (mm:ss)' }).value).toBe('00:05')
+    fireEvent.click(screen.getByRole('button', { name: 'Choose FW' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Transcribir' }))
+    await waitFor(() => { expect(createJob).toHaveBeenCalledOnce() })
+    expect(vi.mocked(createJob).mock.calls[0]?.[0]).toMatchObject({ clip: { start_ms: 5000, end_ms: 20_000 } })
+  })
+
+  it('a typed range becomes the clip', async () => {
+    start()
+    const startField = screen.getByRole('textbox', { name: 'Inicio (mm:ss)' })
+    fireEvent.change(startField, { target: { value: '0:10' } })
+    fireEvent.keyDown(startField, { key: 'Enter' })
+    const endField = screen.getByRole('textbox', { name: 'Fin (mm:ss)' })
+    fireEvent.change(endField, { target: { value: '0:40' } })
+    fireEvent.keyDown(endField, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: 'Transcribir' }))
+    await waitFor(() => { expect(createJob).toHaveBeenCalledOnce() })
+    expect(vi.mocked(createJob).mock.calls[0]?.[0]).toMatchObject({ clip: { start_ms: 10_000, end_ms: 40_000 } })
+  })
+
+  it('reports every range change with the recording id, and null when cleared', () => {
+    const onTrimChange = vi.fn()
+    render(<NewTranscription header={null} modelsVersion={0} initialImported={LONG} onTrimChange={onTrimChange} onCreated={vi.fn()} />)
+    fireEvent.change(screen.getByRole('slider', { name: 'Inicio' }), { target: { value: '5000' } })
+    expect(onTrimChange).toHaveBeenLastCalledWith('media', { startMs: 5000, endMs: 60_000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar recorte' }))
+    expect(onTrimChange).toHaveBeenLastCalledWith('media', null)
+  })
 })
