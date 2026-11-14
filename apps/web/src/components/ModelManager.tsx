@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   Button,
-  DataTable,
   Modal,
   ProgressBar,
   Table,
@@ -43,7 +42,7 @@ import { AddModelDialog } from './AddModelDialog'
 import { Busy } from './Busy'
 import { Term } from './Hint'
 import { Notice } from './Notice'
-import { sortLabel } from './tableSort'
+import { nextSort, sortCells, sortLabel, type ColumnSort } from './tableSort'
 import { ProcessingProfileLabel } from './TechTerms'
 import './ModelManager.scss'
 
@@ -485,101 +484,103 @@ function ModelTable({
     { key: 'license', header: t('mm.col.license') },
     { key: 'actions', header: t('mm.col.actions') },
   ]
-  const byKey = new Map(models.map((model) => [model.key, model]))
-  const rows = models.map((model) => ({
-    id: model.key,
-    name: model.display_name,
-    status: statusOf(model, t),
-    profile: model.profile ?? '',
-    size: model.size_bytes,
-    license: model.license,
-    actions: '',
-  }))
+  const [sort, setSort] = useState<ColumnSort | null>(null)
+  const cellOf = (model: ModelView, key: string): string | number => {
+    switch (key) {
+      case 'name':
+        return model.display_name
+      case 'status':
+        return statusOf(model, t)
+      case 'profile':
+        return model.profile ?? ''
+      case 'size':
+        return model.size_bytes
+      default:
+        return model.license
+    }
+  }
+  const tableRows = sort
+    ? [...models].sort((a, b) =>
+        sortCells(cellOf(a, sort.key), cellOf(b, sort.key), sort.direction),
+      )
+    : models
 
   return (
-    <DataTable rows={rows} headers={headers} isSortable size="lg">
-      {({ rows: tableRows, headers, getHeaderProps, getRowProps, getTableProps }) => (
-        <TableContainer aria-label={label}>
-          <Table {...getTableProps()} aria-label={label}>
-            <TableHead>
-              <TableRow>
-                {headers.map((header) => {
-                  const { key, isSortable, ...headerProps } = getHeaderProps({
-                    header,
-                    isSortable: header.key !== 'actions',
-                  })
-                  return (
-                    <TableHeader
-                      key={key}
-                      isSortable={isSortable === true}
-                      translateWithId={sortLabel}
-                      {...headerProps}
-                    >
-                      {header.header}
-                    </TableHeader>
-                  )
-                })}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {tableRows.map((row) => {
-                const model = byKey.get(row.id)
-                if (!model) {
-                  return null
-                }
-                const task = latest.get(model.key)
-                const { key, ...rowProps } = getRowProps({ row })
+      <TableContainer aria-label={label}>
+        <Table size="lg" aria-label={label}>
+          <TableHead>
+            <TableRow>
+              {headers.map((header) => {
+                const direction = sort?.key === header.key ? sort.direction : 'NONE'
                 return (
-                  <TableRow key={key} {...rowProps}>
-                    <TableCell>
-                      <NameCell model={model} task={task} notice={notices[model.key]} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusTag model={model} />
-                    </TableCell>
-                    <TableCell>
-                      {model.profile === null ? (
-                        '—'
-                      ) : (
-                        <ProcessingProfileLabel name={model.profile} />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="voz-model__size">
-                        <span>{formatBytes(model.size_bytes)}</span>
-                        {model.installed && model.disk_bytes !== null && model.disk_bytes > 0 ? (
-                          <span className="voz-model__sub">
-                            {t('mm.onDisk', { size: formatBytes(model.disk_bytes) })}
-                          </span>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell>{model.license}</TableCell>
-                    <TableCell>
-                      <ActionsCell
-                        model={model}
-                        task={task}
-                        busy={busyIds.has(model.key)}
-                        onImport={() => {
-                          onImportModel(model)
-                        }}
-                        onDownload={() => {
-                          onDownloadModel(model)
-                        }}
-                        onDelete={() => {
-                          onDeleteModel(model)
-                        }}
-                        onCancel={onCancel}
-                      />
-                    </TableCell>
-                  </TableRow>
+                  <TableHeader
+                    key={header.key}
+                    isSortable={header.key !== 'actions'}
+                    isSortHeader={direction !== 'NONE'}
+                    sortDirection={direction}
+                    onClick={() => {
+                      setSort(nextSort(sort, header.key))
+                    }}
+                    translateWithId={sortLabel}
+                  >
+                    {header.header}
+                  </TableHeader>
                 )
               })}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
-    </DataTable>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {tableRows.map((model) => {
+              const task = latest.get(model.key)
+              return (
+                <TableRow key={model.key}>
+                  <TableCell>
+                    <NameCell model={model} task={task} notice={notices[model.key]} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusTag model={model} />
+                  </TableCell>
+                  <TableCell>
+                    {model.profile === null ? (
+                      '—'
+                    ) : (
+                      <ProcessingProfileLabel name={model.profile} />
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="voz-model__size">
+                      <span>{formatBytes(model.size_bytes)}</span>
+                      {model.installed && model.disk_bytes !== null && model.disk_bytes > 0 ? (
+                        <span className="voz-model__sub">
+                          {t('mm.onDisk', { size: formatBytes(model.disk_bytes) })}
+                        </span>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell>{model.license}</TableCell>
+                  <TableCell>
+                    <ActionsCell
+                      model={model}
+                      task={task}
+                      busy={busyIds.has(model.key)}
+                      onImport={() => {
+                        onImportModel(model)
+                      }}
+                      onDownload={() => {
+                        onDownloadModel(model)
+                      }}
+                      onDelete={() => {
+                        onDeleteModel(model)
+                      }}
+                      onCancel={onCancel}
+                    />
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </TableContainer>
   )
 }
 

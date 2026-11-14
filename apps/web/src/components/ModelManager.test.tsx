@@ -172,6 +172,44 @@ describe('ModelManager', () => {
     expect(screen.getAllByText('MIT').length).toBeGreaterThan(0)
   })
 
+  it('ordena por columna en ciclo ascendente, descendente y sin orden', async () => {
+    stubApi(
+      models([
+        model({ model_id: 'tiny', size_bytes: 77_003_619 }),
+        model({ model_id: 'large-v3', profile: 'quality', size_bytes: 3_000_000_000 }),
+        model({ model_id: 'turbo' }),
+      ]),
+      tasks([]),
+    )
+
+    render(<ModelManager />)
+
+    await screen.findByRole('heading', { level: 2, name: 'Transcripción' })
+    const order = () =>
+      dataRows().map(
+        (row) =>
+          /^Faster Whisper (turbo|large-v3|tiny)/.exec(
+            within(row).getAllByRole('cell')[0]?.textContent ?? '',
+          )?.[1],
+      )
+    const [turbo, large, tiny] = ['turbo', 'large-v3', 'tiny']
+    const sizeHeader = () => screen.getByRole('columnheader', { name: /Tamaño/ })
+    expect(order()).toEqual([turbo, large, tiny])
+
+    fireEvent.click(within(sizeHeader()).getByRole('button'))
+    expect(order()).toEqual([tiny, turbo, large])
+    expect(sizeHeader().getAttribute('aria-sort')).toBe('ascending')
+
+    fireEvent.click(within(sizeHeader()).getByRole('button'))
+    expect(order()).toEqual([large, turbo, tiny])
+    expect(sizeHeader().getAttribute('aria-sort')).toBe('descending')
+
+    fireEvent.click(within(sizeHeader()).getByRole('button'))
+    expect(order()).toEqual([turbo, large, tiny])
+    expect(sizeHeader().getAttribute('aria-sort')).toBe('none')
+    expect(screen.getAllByRole('columnheader').at(-1)?.querySelector('button')).toBeNull()
+  })
+
   it('ofrece usar la copia local sin descargar y avisa al terminar', async () => {
     let installBody: unknown
     let listed = 0
