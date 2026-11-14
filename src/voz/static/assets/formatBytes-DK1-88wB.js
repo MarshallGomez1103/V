@@ -1,0 +1,1 @@
+import{n as e}from"./i18n-C9hSWt2Y.js";var t=[`B`,`kB`,`MB`,`GB`,`TB`];function n(n){let r=Math.max(0,n),i=0;for(;r>=1e3&&i<t.length-1;)r/=1e3,i+=1;let a=+(i>=3&&r<100),o=e()===`es`?`,`:`.`;return r.toFixed(a).replace(`.`,o).replace(/[.,]0$/,``)+`\xA0`+t[i]}export{n as t};
