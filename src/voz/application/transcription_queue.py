@@ -1,8 +1,12 @@
-"""Transcribe a whole project: one ordinary job per eligible recording.
+"""Transcribe a whole project, or a chosen set of recordings, as a queue.
 
 The queue is not a second state machine. It creates every job at once, in import
 order and in one transaction, and the single global worker runs them one after
 another; the queue and its items are read off the jobs.
+
+A queue belongs to one project. By default it holds that project's recordings.
+Given explicit recordings (a library folder's, or the ones the person ticked),
+it holds exactly those, and each job keeps the project its recording lives in.
 """
 
 from __future__ import annotations
@@ -50,6 +54,7 @@ class QueueFailureCode(StrEnum):
     NOT_FOUND = "transcription_queue_not_found"
     FINISHED = "transcription_queue_finished"
     PROJECT_NOT_FOUND = "project_not_found"
+    MEDIA_NOT_FOUND = "media_not_found"
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,8 +190,14 @@ class CreateTranscriptionQueue:
         diarization: DiarizationOptions | None = None,
         profile: str | None = None,
         prompt: str | None = None,
+        media_asset_ids: Sequence[UUID] | None = None,
     ) -> CreatedQueue:
-        """Raises ``CreateJobError`` for the options and ``QueueError`` otherwise."""
+        """Raises ``CreateJobError`` for the options and ``QueueError`` otherwise.
+
+        ``media_asset_ids`` limits the queue to those recordings, which may live
+        in other projects (a library folder only groups them); ``None`` takes
+        every recording of ``project_id``.
+        """
         create = self.create_job
         # Same gate as job creation, so no job appears between the checks and the write.
         with create.admission.hold():
@@ -206,7 +217,12 @@ class CreateTranscriptionQueue:
                     "A project queue only runs on this machine; pick a local option.",
                 )
             self._reject_unfinished_queue(project_id)
-            eligible, skipped = self._split(project_id)
+            assets = (
+                self.media_assets.list_by_project(project_id)
+                if media_asset_ids is None
+                else self._chosen(media_asset_ids)
+            )
+            eligible, skipped = self._split(assets)
             if not eligible:
                 raise QueueError(
                     QueueFailureCode.EMPTY,
@@ -214,11 +230,23 @@ class CreateTranscriptionQueue:
                     skipped=skipped,
                 )
             create.check_resources(prepared.option, prepared.model, diarization)
+            # Each job runs with its own project's glossary, so every project
+            # among the recordings is validated before anything is written.
+            per_project = {project_id: prepared}
+            for asset in eligible:
+                if asset.project_id not in per_project:
+                    per_project[asset.project_id] = create.prepare(
+                        project_id=asset.project_id,
+                        option_id=option_id,
+                        profile=profile,
+                        prompt=prompt,
+                        cloud_consent=True,
+                    )
             now = create.clock()
             created = [
                 create.new_job(
-                    prepared,
-                    project_id=project_id,
+                    per_project[asset.project_id],
+                    project_id=asset.project_id,
                     media_asset_id=asset.id,
                     language=language,
                     diarization=diarization,
@@ -250,17 +278,27 @@ class CreateTranscriptionQueue:
                 "This project already has a queue in progress.",
             )
 
+    def _chosen(self, media_asset_ids: Sequence[UUID]) -> list[MediaAsset]:
+        """The requested recordings, once each; one unknown id refuses the queue."""
+        assets: list[MediaAsset] = []
+        for media_asset_id in dict.fromkeys(media_asset_ids):
+            asset = self.media_assets.get(media_asset_id)
+            if asset is None:
+                raise QueueError(
+                    QueueFailureCode.MEDIA_NOT_FOUND,
+                    "A recording of the queue does not exist.",
+                )
+            assets.append(asset)
+        return assets
+
     def _split(
-        self, project_id: UUID
+        self, assets: Sequence[MediaAsset]
     ) -> tuple[list[MediaAsset], tuple[SkippedItem, ...]]:
         """Eligible recordings and the skipped ones, both in import order."""
         eligible: list[MediaAsset] = []
         skipped: list[SkippedItem] = []
-        assets = sorted(
-            self.media_assets.list_by_project(project_id),
-            key=lambda asset: (asset.created_at, str(asset.id)),
-        )
-        for asset in assets:
+        ordered = sorted(assets, key=lambda asset: (asset.created_at, str(asset.id)))
+        for asset in ordered:
             reason = _skip_reason(asset, self.jobs.list_by_media_asset(asset.id))
             if reason is None:
                 eligible.append(asset)

@@ -11,13 +11,21 @@ no host paths. Common rules: [README.md](README.md). Design:
 
 | Method and path | Request | Response |
 | --- | --- | --- |
-| `POST /api/projects/{project_id}/transcription-queue` | `{"option_id", "language"?, "diarization"?, "profile"?, "prompt"?}` | 201 `Queue`; 404 `project_not_found`, `option_unknown`; 409 `transcription_queue_active`, `transcription_queue_empty` (with `skipped`), `option_not_startable`, `insufficient_vram`, `insufficient_ram`, `diarization_unavailable`, `diarization_models_missing`; 422 `transcription_queue_cloud_unsupported`, `diarization_options_invalid`, `quality_profile_unknown`, `job_prompt_invalid`, `job_options_unsupported` |
+| `POST /api/projects/{project_id}/transcription-queue` | `{"option_id", "language"?, "diarization"?, "profile"?, "prompt"?, "media_asset_ids"?}` | 201 `Queue`; 404 `project_not_found`, `media_not_found`, `option_unknown`; 409 `transcription_queue_active`, `transcription_queue_empty` (with `skipped`), `option_not_startable`, `insufficient_vram`, `insufficient_ram`, `diarization_unavailable`, `diarization_models_missing`; 422 `transcription_queue_cloud_unsupported`, `diarization_options_invalid`, `quality_profile_unknown`, `job_prompt_invalid`, `job_options_unsupported`, `transcription_queue_selection_invalid` |
 | `GET /api/projects/{project_id}/transcription-queue` | — | 200 `{"queue": Queue \| null}` (the most recent one); 404 `project_not_found` |
 | `POST /api/transcription-queues/{queue_id}/cancel` | — | 202 `Queue`; 404 `transcription_queue_not_found`; 409 `transcription_queue_finished` |
 
 The request body has the same options, with the same meaning and validation, as
 `POST /api/jobs` ([jobs.md](jobs.md)), without `project_id`, `media_asset_id`,
 `clip` or `cloud_consent`. Every item is the whole recording.
+
+`media_asset_ids` (1 to 1000 ids) limits the queue to those recordings instead
+of every recording of the project. The library uses it to transcribe a folder,
+whose recordings may live in other projects (a folder only groups them), and to
+transcribe the recordings the person ticked. The queue still belongs to
+`{project_id}` (a folder's upload project), each job keeps the project its
+recording lives in and runs with that project's glossary, and the same skip
+rules apply. One unknown id refuses the whole request with `media_not_found`.
 
 ```json
 {
