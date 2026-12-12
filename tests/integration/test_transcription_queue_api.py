@@ -404,3 +404,54 @@ def test_responses_never_contain_host_paths(env: Env, tmp_path: Path) -> None:
         assert str(tmp_path) not in text
         assert str(Path.home()) not in text
         json.loads(text)
+
+
+def test_post_with_recordings_queues_exactly_those_even_from_other_projects(
+    env: Env,
+) -> None:
+    folder = env.project([1_000, 2_000, 3_000])
+    elsewhere = env.project([4_000])
+    own = env.assets.list_by_project(folder.id)
+    moved_in = env.assets.list_by_project(elsewhere.id)[0]
+    chosen = [moved_in.id, own[2].id, own[0].id, own[0].id]
+
+    response = env.start(folder, media_asset_ids=[str(item) for item in chosen])
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["project_id"] == str(folder.id)
+    # Import order, once each; the recording left out of the request stays out.
+    expected = sorted(
+        [own[0], own[2], moved_in], key=lambda item: (item.created_at, str(item.id))
+    )
+    assert [item["media_asset_id"] for item in body["items"]] == [
+        str(item.id) for item in expected
+    ]
+    # Each job keeps the project its recording lives in.
+    by_media = {item["media_asset_id"]: item["job_id"] for item in body["items"]}
+    moved_job = env.jobs.get(UUID(by_media[str(moved_in.id)]))
+    assert moved_job is not None
+    assert moved_job.project_id == elsewhere.id
+    # The folder's latest queue is this one.
+    latest = env.client.get(f"/api/projects/{folder.id}/transcription-queue").json()
+    assert latest["queue"]["id"] == body["id"]
+
+
+def test_post_with_recordings_still_skips_and_refuses_unknown_ids(env: Env) -> None:
+    project = env.project([1_000, None])
+    assets = env.assets.list_by_project(project.id)
+
+    skipped = env.start(project, media_asset_ids=[str(assets[1].id)])
+    assert skipped.status_code == 409
+    assert skipped.json()["detail"]["code"] == "transcription_queue_empty"
+
+    unknown = env.start(project, media_asset_ids=[str(assets[0].id), str(uuid4())])
+    assert unknown.status_code == 404
+    assert unknown.json()["detail"]["code"] == "media_not_found"
+    assert env.client.get(f"/api/projects/{project.id}/transcription-queue").json() == {
+        "queue": None
+    }
+
+    empty = env.start(project, media_asset_ids=[])
+    assert empty.status_code == 422
+    assert empty.json()["detail"]["code"] == "transcription_queue_selection_invalid"

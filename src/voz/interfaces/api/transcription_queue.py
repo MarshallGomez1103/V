@@ -28,7 +28,10 @@ _QUEUE_STATUS: dict[QueueFailureCode, int] = {
     QueueFailureCode.NOT_FOUND: 404,
     QueueFailureCode.FINISHED: 409,
     QueueFailureCode.PROJECT_NOT_FOUND: 404,
+    QueueFailureCode.MEDIA_NOT_FOUND: 404,
 }
+
+MAX_QUEUE_RECORDINGS = 1000
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +42,8 @@ class CreateQueueRequest:
     """``{"enabled": bool, "speakers": {...}}``, as in ``POST /api/jobs``."""
     profile: str | None = None
     prompt: str | None = None
+    media_asset_ids: list[UUID] | None = None
+    """Only these recordings (a folder's, or a selection); ``None`` = the project's."""
 
 
 def skipped_view(item: SkippedItem) -> dict[str, object]:
@@ -107,6 +112,13 @@ def create_transcription_queue_router(
 
     def post_queue(project_id: UUID, request: CreateQueueRequest) -> dict[str, object]:
         diarization = parse_diarization(request.diarization)
+        chosen = request.media_asset_ids
+        if chosen is not None and not 1 <= len(chosen) <= MAX_QUEUE_RECORDINGS:
+            raise api_error(
+                422,
+                "transcription_queue_selection_invalid",
+                f"Choose between 1 and {MAX_QUEUE_RECORDINGS} recordings.",
+            )
         try:
             created = create.execute(
                 project_id=project_id,
@@ -115,6 +127,7 @@ def create_transcription_queue_router(
                 diarization=diarization,
                 profile=request.profile,
                 prompt=request.prompt,
+                media_asset_ids=chosen,
             )
         except CreateJobError as error:
             raise create_job_http_error(error) from None
