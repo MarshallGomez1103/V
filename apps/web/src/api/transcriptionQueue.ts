@@ -50,7 +50,10 @@ export interface QueueView {
   skipped: SkippedRecording[]
 }
 
-export type StartQueueInput = Pick<CreateJobInput, 'option_id' | 'language' | 'diarization'>
+export type StartQueueInput = Pick<CreateJobInput, 'option_id' | 'language' | 'diarization'> & {
+  /** Solo estas grabaciones (pueden vivir en otros proyectos); sin el campo, todas las del proyecto. */
+  media_asset_ids?: string[]
+}
 
 export class QueueError extends Error {
   readonly code: string

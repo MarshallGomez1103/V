@@ -1,37 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  Button,
-  Column,
-  FileUploaderDropContainer,
-  Grid,
-  ProgressBar,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-} from '@carbon/react'
-import { Cut } from '@carbon/icons-react'
+import { Breadcrumb, BreadcrumbItem, Button, Column, FileUploaderDropContainer, Grid, ProgressBar } from '@carbon/react'
 
 import { isAbortError } from '../api/errors'
-import { PROCESSABLE_STATES, type JobState } from '../api/jobs'
 import { describeUploadError, uploadMedia, UploadError } from '../api/media'
 import { describeProjectError, listProjects, ProjectError } from '../api/projects'
 import { fetchRecordings, type Recording } from '../api/recordings'
 import { useI18n } from '../i18n/i18n'
-import { formatDuration } from '../lib/formatTime'
-import { routeToHash } from '../lib/navigation'
 import { importedFromRecording } from '../lib/recordingImport'
-import { formatTrimTime, type TrimRange } from '../lib/trimRange'
+import type { TrimRange } from '../lib/trimRange'
 import { Busy } from './Busy'
 import type { ImportResult } from './NewProjectCard'
 import { Notice } from './Notice'
-import { Panel } from './Panel'
 import { ProjectQueue } from './ProjectQueue'
+import './OrganizedLibrary.scss'
+import { RecordingTable } from './RecordingTable'
+import { needsTranscription, type RecordingRow } from './recordingRow'
 import './ProjectScreen.scss'
 
 export interface ProjectScreenProps {
@@ -42,8 +25,8 @@ export interface ProjectScreenProps {
   /** Cambia cuando se instala o quita un modelo: refresca las opciones de motor de la cola. */
   modelsVersion?: number
   onOpenJob: (jobId: string) => void
-  /** Opens the trim screen for one of this project's recordings (no import). */
-  onTrim?: (imported: ImportResult) => void
+  /** Opens the screen that transcribes one of this project's recordings (engine, range, speakers; no import). */
+  onTranscribe?: (imported: ImportResult) => void
   /** Range chosen per recording id; shown on its row. */
   trims?: Record<string, TrimRange>
   /** True while files are waiting or uploading, so the shell can refuse to close the server. */
@@ -63,24 +46,20 @@ type Recordings =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; items: Recording[] }
 
-function tagFor(state: JobState): 'green' | 'red' | 'blue' | 'gray' {
-  if (state === 'COMPLETED') {
-    return 'green'
-  }
-  if (state === 'FAILED') {
-    return 'red'
-  }
-  return PROCESSABLE_STATES.has(state) ? 'blue' : 'gray'
-}
-
-/** Pantalla de un proyecto: sus grabaciones y la subida de varias, una tras otra. */
-export function ProjectScreen({ projectId, folderId, folderName, modelsVersion = 0, onOpenJob, onUploadingChange, onTrim, trims = {} }: ProjectScreenProps) {
+/**
+ * Pantalla de un proyecto anterior a la biblioteca: la misma forma que un proyecto de la biblioteca
+ * (título y «Transcribir todos», tabla de audios, cola, subida al final).
+ */
+export function ProjectScreen({ projectId, folderId, folderName, modelsVersion = 0, onOpenJob, onUploadingChange, onTranscribe, trims = {} }: ProjectScreenProps) {
   const { t, tn } = useI18n()
   const [project, setProject] = useState<{ id: string; name: string } | null>(null)
   const [recordings, setRecordings] = useState<Recordings>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [uploads, setUploads] = useState<Upload[]>([])
   const [dragging, setDragging] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  // Audios the next queue will transcribe; null while its start panel is closed.
+  const [queueScope, setQueueScope] = useState<{ ids: string[]; title: string } | null>(null)
 
   const queue = useRef<{ id: number; file: File }[]>([])
   const running = useRef(false)
@@ -191,6 +170,11 @@ export function ProjectScreen({ projectId, folderId, folderName, modelsVersion =
 
   const projectName = project?.id === projectId ? project.name : null
   const items = recordings.phase === 'ready' ? recordings.items : []
+  const title = projectName ?? t('project.title')
+  const rows: RecordingRow[] = items.map((item) => ({ ...item, project_id: projectId, project_name: title }))
+  const chosen = selected.filter((value) => items.some((item) => item.media_asset_id === value))
+  const pending = rows.filter(needsTranscription)
+  const done = rows.filter((row) => row.latest_job?.state === 'COMPLETED').length
 
   // Native drag and drop over the whole page; Carbon's inner zone stops its own drop events, so nothing is queued twice.
   const dropProps = {
@@ -215,65 +199,33 @@ export function ProjectScreen({ projectId, folderId, folderName, modelsVersion =
     <Grid narrow className="voz-grid">
       <Column sm={4} md={8} lg={16} {...dropProps} {...(dragging ? { className: 'voz-project__area--drag' } : {})}>
         {dragging ? <p className="voz-project__drop-hint" aria-hidden="true">{t('project.drop.hint')}</p> : null}
-        <header className="voz-page__header">
+        <div className="voz-project">
           <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
             <BreadcrumbItem href="#/">{t('work.crumb.home')}</BreadcrumbItem>
             {folderId ? <BreadcrumbItem href={'#/f/' + encodeURIComponent(folderId)}>{folderName ?? t('project.returnFolder')}</BreadcrumbItem> : null}
-            <BreadcrumbItem isCurrentPage>{projectName ?? t('project.title')}</BreadcrumbItem>
+            <BreadcrumbItem isCurrentPage>{title}</BreadcrumbItem>
           </Breadcrumb>
-          <h1 className="voz-page__title">{projectName ?? t('project.title')}</h1>
-          <p className="voz-page__description">{t('project.description')}</p>
-        </header>
+          <header className="voz-project__header">
+            <div className="voz-project__header-text">
+              <h1 className="voz-page__title">{title}</h1>
+              <p className="voz-page__description">
+                {recordings.phase === 'ready'
+                  ? tn('project.count', items.length) + (items.length > 0 ? ' · ' + tn('organized.folder.done', done) : '')
+                  : t('project.description')}
+              </p>
+            </div>
+            {items.length > 0 ? (
+              <Button
+                size="md"
+                kind="primary"
+                disabled={pending.length === 0}
+                onClick={() => { setQueueScope({ ids: items.map((item) => item.media_asset_id), title: t('organized.transcribe.title.all', { name: title }) }) }}
+              >
+                {t('organized.transcribe.all')}
+              </Button>
+            ) : null}
+          </header>
 
-        <Panel titleId="project-upload-title" title={t('project.upload.title')}>
-          <div className="voz-dropzone">
-            <FileUploaderDropContainer
-              labelText={t('project.drop')}
-              multiple
-              onAddFiles={(_event, { addedFiles }) => {
-                addFiles(addedFiles)
-              }}
-            />
-            <p className="voz-field-note">{t('import.formats')}</p>
-          </div>
-
-          {uploads.length > 0 ? (
-            <ul className="voz-project__uploads">
-              {uploads.map((upload) => (
-                <li key={upload.id}>
-                  {upload.status === 'error' ? (
-                    <Notice
-                      kind="error"
-                      title={t('project.upload.failed', { name: upload.name })}
-                      {...(upload.message ? { subtitle: upload.message } : {})}
-                    />
-                  ) : (
-                    <ProgressBar
-                      label={upload.name}
-                      value={Math.round(upload.fraction * 100)}
-                      max={100}
-                      status={upload.status === 'done' ? 'finished' : 'active'}
-                      helperText={
-                        upload.status === 'waiting'
-                          ? t('project.upload.waiting')
-                          : upload.status === 'done'
-                            ? t('job.stage.state.done')
-                            : t('project.upload.progress', { pct: Math.round(upload.fraction * 100) })
-                      }
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Panel>
-
-        <Panel
-          titleId="project-recordings-title"
-          title={t('project.recordings.title')}
-          description={recordings.phase === 'ready' ? tn('project.count', items.length) : undefined}
-          className="voz-project__recordings"
-        >
           {recordings.phase === 'loading' ? <Busy description={t('lib.loading')} /> : null}
           {recordings.phase === 'error' ? (
             <Notice
@@ -288,80 +240,87 @@ export function ProjectScreen({ projectId, folderId, folderName, modelsVersion =
               {t('project.empty')}
             </p>
           ) : null}
-          {onTrim && items.some((item) => trims[item.media_asset_id] !== undefined) ? <p className="voz-field-note">{t('trim.queueNote')}</p> : null}
-          {items.length > 0 ? (
-            <Table aria-label={t('project.recordings.table')}>
-              <TableHead>
-                <TableRow>
-                  <TableHeader>{t('lib.col.name')}</TableHeader>
-                  <TableHeader>{t('lib.col.duration')}</TableHeader>
-                  <TableHeader>{t('lib.col.state')}</TableHeader>
-                  {onTrim ? <TableHeader>{t('trim.column')}</TableHeader> : null}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {items.map((item) => {
-                  const job = item.latest_job
-                  const range = trims[item.media_asset_id]
-                  return (
-                    <TableRow key={item.media_asset_id}>
-                      <TableCell>
-                        {job ? (
-                          <a
-                            className="voz-project__link"
-                            href={routeToHash({ name: 'trabajo', jobId: job.id })}
-                            onClick={(event) => {
-                              if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
-                                event.preventDefault()
-                                onOpenJob(job.id)
-                              }
-                            }}
-                          >
-                            {item.filename}
-                          </a>
-                        ) : (
-                          item.filename
-                        )}
-                      </TableCell>
-                      <TableCell>{item.duration_ms === null ? '—' : formatDuration(item.duration_ms)}</TableCell>
-                      <TableCell>
-                        {job ? (
-                          <Tag type={tagFor(job.state)} size="md">
-                            {t(`job.state.${job.state}`)}
-                          </Tag>
-                        ) : (
-                          <Tag type="gray" size="md">
-                            {t('lib.state.none')}
-                          </Tag>
-                        )}
-                      </TableCell>
-                      {onTrim ? (
-                        <TableCell>
-                          <div className="voz-project__trim">
-                            <Button
-                              kind="ghost"
-                              size="sm"
-                              renderIcon={Cut}
-                              aria-label={t('trim.open.named', { name: item.filename })}
-                              onClick={() => { onTrim(importedFromRecording(item, { id: projectId, name: projectName ?? t('project.title') })) }}
-                            >
-                              {t('trim.open')}
-                            </Button>
-                            {range ? <Tag type="outline" size="md">{t('trim.row', { start: formatTrimTime(range.startMs), end: formatTrimTime(range.endMs) })}</Tag> : null}
-                          </div>
-                        </TableCell>
-                      ) : null}
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          ) : null}
-        </Panel>
+          {items.length > 0 && pending.length === 0 ? <p className="voz-field-note">{t('organized.transcribe.none')}</p> : null}
+          {items.some((item) => trims[item.media_asset_id] !== undefined) ? <p className="voz-field-note">{t('trim.queueNote')}</p> : null}
 
-        {items.length > 0 ? (
-          <ProjectQueue projectId={projectId} modelsVersion={modelsVersion} onOpenJob={onOpenJob} onChanged={reload} />
-        ) : null}
+          {items.length > 0 ? (
+            <ProjectQueue
+              projectId={projectId}
+              modelsVersion={modelsVersion}
+              onOpenJob={onOpenJob}
+              onChanged={reload}
+              mediaAssetIds={queueScope?.ids ?? []}
+              startOpen={queueScope !== null}
+              startTitle={queueScope?.title ?? ''}
+              onCloseStart={() => { setQueueScope(null); setSelected([]) }}
+            />
+          ) : null}
+
+          {chosen.length > 0 ? (
+            <div className="voz-organized__selection" role="group" aria-label={t('organized.selection')}>
+              <span role="status" className="voz-organized__selection-count">{tn('organized.selected', chosen.length)}</span>
+              <Button size="md" kind="primary" onClick={() => { setQueueScope({ ids: chosen, title: tn('organized.transcribe.title.selected', chosen.length) }) }}>
+                {tn('organized.transcribe.selected', chosen.length)}
+              </Button>
+              <Button size="md" kind="ghost" onClick={() => { setSelected([]) }}>{t('organized.clear')}</Button>
+            </div>
+          ) : null}
+          {rows.length > 0 ? (
+            <RecordingTable
+              label={t('project.recordings.table')}
+              rows={rows}
+              selected={chosen}
+              onSelectionChange={setSelected}
+              trims={trims}
+              onOpenJob={onOpenJob}
+              {...(onTranscribe ? { onTranscribe: (row: RecordingRow) => { onTranscribe(importedFromRecording(row, { id: projectId, name: title })) } } : {})}
+            />
+          ) : null}
+
+          <section className="voz-project__upload" aria-labelledby="project-upload-title">
+            <h2 id="project-upload-title" className="voz-organized__heading">{t('project.upload.title')}</h2>
+            <div className="voz-dropzone">
+              <FileUploaderDropContainer
+                labelText={t('project.drop')}
+                multiple
+                onAddFiles={(_event, { addedFiles }) => {
+                  addFiles(addedFiles)
+                }}
+              />
+              <p className="voz-field-note">{t('import.formats')}</p>
+            </div>
+
+            {uploads.length > 0 ? (
+              <ul className="voz-project__uploads">
+                {uploads.map((upload) => (
+                  <li key={upload.id}>
+                    {upload.status === 'error' ? (
+                      <Notice
+                        kind="error"
+                        title={t('project.upload.failed', { name: upload.name })}
+                        {...(upload.message ? { subtitle: upload.message } : {})}
+                      />
+                    ) : (
+                      <ProgressBar
+                        label={upload.name}
+                        value={Math.round(upload.fraction * 100)}
+                        max={100}
+                        status={upload.status === 'done' ? 'finished' : 'active'}
+                        helperText={
+                          upload.status === 'waiting'
+                            ? t('project.upload.waiting')
+                            : upload.status === 'done'
+                              ? t('job.stage.state.done')
+                              : t('project.upload.progress', { pct: Math.round(upload.fraction * 100) })
+                        }
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        </div>
       </Column>
     </Grid>
   )

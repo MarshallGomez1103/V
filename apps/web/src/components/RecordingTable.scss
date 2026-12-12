@@ -1,0 +1,88 @@
+@use '../styles/carbon' as *;
+
+// One table for every list of recordings. Below the medium breakpoint the
+// secondary columns go away so the name, the state and the action still fit.
+.voz-recordings {
+  inline-size: 100%;
+  overflow-x: auto;
+}
+
+.voz-recordings .cds--data-table td,
+.voz-recordings .cds--data-table th {
+  vertical-align: middle;
+}
+
+.voz-recordings__select {
+  inline-size: 3rem;
+}
+
+.voz-recordings__name {
+  min-inline-size: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.voz-recordings__name-line {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-03;
+}
+
+.voz-recordings__grip {
+  flex: none;
+  color: $icon-secondary;
+}
+
+.voz-recordings__sub {
+  @include type-style('helper-text-01');
+
+  display: block;
+  margin-block-start: $spacing-01;
+  color: $text-secondary;
+}
+
+.voz-recordings__num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.voz-recordings__date {
+  white-space: nowrap;
+}
+
+.voz-recordings__actions {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.voz-recordings__buttons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: $spacing-02;
+}
+
+.voz-recordings__link {
+  color: $link-primary;
+  text-decoration: none;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+}
+
+.voz-recordings__row--drag {
+  cursor: grab;
+}
+
+@media (max-width: 42rem) {
+  .voz-recordings__date {
+    display: none;
+  }
+}
+
+@media (max-width: 30rem) {
+  .voz-recordings__num {
+    display: none;
+  }
+}

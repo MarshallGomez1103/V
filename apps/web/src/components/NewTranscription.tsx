@@ -21,6 +21,8 @@ import { TrimControls } from './TrimControls'
 interface NewTranscriptionProps {
   /** Cabecera de la página (título, estado de la API). */
   header: ReactNode
+  /** Cabecera mientras se transcribe un audio que ya estaba en la biblioteca (miga de pan y su nombre). */
+  recordingHeader?: (imported: ImportResult) => ReactNode
   /** Grabación ya importada con la que se abre (p. ej. «Ajustar» tras un fallo). */
   initialImported?: ImportResult | null
   /** Tramo con el que se abre la grabación (el último elegido para ella); `null` = completa. */
@@ -45,6 +47,7 @@ function describeJobError(error: unknown): string {
 /** `#/nueva`: importar una grabación, elegir motor y opciones, y crear el trabajo. */
 export function NewTranscription({
   header,
+  recordingHeader,
   initialImported = null,
   initialTrim = null,
   onTrimChange,
@@ -143,7 +146,7 @@ export function NewTranscription({
   return (
     <Grid narrow className="voz-grid">
       <Column sm={4} md={8} lg={16}>
-        {header}
+        {recordingHeader && initialImported !== null && imported === initialImported ? recordingHeader(initialImported) : header}
       </Column>
 
       {active === null ? (
