@@ -19,6 +19,11 @@ export const shell = {
     'Importa una grabación, elige el motor y obtén texto editable.',
     'Import a recording, pick an engine and get editable text.',
   ],
+  'page.transcribir.one': ['Transcribir «{name}»', 'Transcribe “{name}”'],
+  'page.transcribir.one.description': [
+    'Elige el motor, el tramo y si quieres separar hablantes. El audio ya está en V: no se vuelve a importar.',
+    'Pick the engine, the range and whether to separate speakers. The recording is already in V: it is not imported again.',
+  ],
   'page.speak.title': ['Texto a voz', 'Text to speech'],
   'page.speak.description': [
     'Escribe o pega un texto y conviértelo en audio con el modelo de voz que elijas.',

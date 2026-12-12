@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Column, Content, Grid, Theme } from '@carbon/react'
+import { Breadcrumb, BreadcrumbItem, Column, Content, Grid, Theme } from '@carbon/react'
 
 import type { JobView } from './api/jobs'
 import { Busy } from './components/Busy'
@@ -50,6 +50,21 @@ const PAGE_KEYS: Record<PageName, { title: MessageKey; description: MessageKey }
     title: 'page.proveedores.title',
     description: 'page.proveedores.description',
   },
+}
+
+/** Header of the transcribe screen for a recording already in the library: the way back and its name. */
+function RecordingHeader({ imported }: { imported: ImportResult }) {
+  const { t } = useI18n()
+  return (
+    <header className="voz-page__header">
+      <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
+        <BreadcrumbItem href="#/">{t('work.crumb.home')}</BreadcrumbItem>
+        <BreadcrumbItem isCurrentPage>{imported.media.filename}</BreadcrumbItem>
+      </Breadcrumb>
+      <h1 className="voz-page__title voz-page__title--wrap">{t('page.transcribir.one', { name: imported.media.filename })}</h1>
+      <p className="voz-page__description">{t('page.transcribir.one.description')}</p>
+    </header>
+  )
 }
 
 function PageHeader({ page }: { page: PageName }) {
@@ -142,6 +157,11 @@ export function App() {
     },
     [navigate],
   )
+  // «Transcribir un audio» from Home: a blank screen, unless one is already being prepared there.
+  const startNew = useCallback(() => {
+    setFresh((current) => (current.initial === null ? current : { key: current.key + 1, initial: null }))
+    navigate({ name: 'nueva' })
+  }, [navigate])
   const goTo = useCallback(
     (target: Route) => {
       navigate(target)
@@ -184,7 +204,7 @@ export function App() {
         <div hidden={!homeActive}>
           <Grid narrow className="voz-grid">
             <Column sm={4} md={8} lg={16}>
-              <PageHeader page="home" />
+              {route.name === 'carpeta' ? null : <PageHeader page="home" />}
               {server.down || !homeActive ? null : <HealthStatus />}
             </Column>
             <Column sm={4} md={8} lg={16}>
@@ -200,8 +220,10 @@ export function App() {
                 onUploadingChange={setOrganizingUpload}
                 projects={library}
                 onReloadProjects={library.reload}
-                onTrim={adjust}
+                onTranscribe={adjust}
+                onNewTranscription={startNew}
                 trims={trims}
+                modelsVersion={modelsVersion}
               />
             </Column>
           </Grid>
@@ -217,6 +239,7 @@ export function App() {
                 onTrimChange={changeTrim}
                 modelsVersion={modelsVersion}
                 onCreated={created}
+                recordingHeader={(imported) => <RecordingHeader imported={imported} />}
                 header={
                   <>
                     <PageHeader page="nueva" />
@@ -254,7 +277,7 @@ export function App() {
               folderId={projectOriginFolder?.id ?? null}
               folderName={projectOriginFolder?.name ?? null}
               onUploadingChange={setProjectUploading}
-              onTrim={adjust}
+              onTranscribe={adjust}
               trims={trims}
               modelsVersion={modelsVersion}
               onOpenJob={(jobId) => {

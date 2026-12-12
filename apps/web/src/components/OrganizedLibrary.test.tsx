@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import * as mediaApi from '../api/media'
 import type { OrganizedRecording } from '../api/organizedLibrary'
 import type { ImportResult } from './NewProjectCard'
+import { pickMenuItem } from '../test/menu'
 import { OrganizedLibrary } from './OrganizedLibrary'
 
 const folders = [{ id: 'f1', name: 'Clases', upload_project_id: 'p-upload' }]
@@ -56,7 +57,7 @@ it('al eliminar una carpeta devuelve sus audios a la raíz', async () => {
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onReloadProjects={onReloadProjects} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Abrir proyecto Clases' }))
   expect(screen.getByText('uno.wav')).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar proyecto' }))
+  await pickMenuItem('Más acciones del proyecto', 'Eliminar proyecto')
   const dialog = await screen.findByRole('dialog', { name: 'Eliminar proyecto «Clases»' })
   expect(within(dialog).getByText(/No se borrarán los archivos ni las transcripciones/)).toBeDefined()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar proyecto' }))
@@ -132,14 +133,34 @@ it('devuelve al abrir una transcripción el identificador de la carpeta visible'
   expect(onOpenJob).toHaveBeenCalledWith('j1', 'f1')
 })
 
-it('advierte que la cola del proyecto puede incluir audios de otras carpetas', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
-  const notes = await screen.findAllByText(/La cola de transcripción puede incluir audios de otros proyectos/)
-  expect(notes).toHaveLength(1)
-  const buttons = screen.getAllByRole('button', { name: /^Abrir cola de / })
-  expect(buttons.length).toBeGreaterThan(1)
-  for (const button of buttons) expect(button.getAttribute('aria-describedby')).toBe(notes[0]!.id)
+it('transcribes every recording of a project, or the ticked ones, through that project and only those recordings', async () => {
+  const other: OrganizedRecording = { ...recordings[1]!, folder_id: 'f1' }
+  const own: OrganizedRecording = { ...recordings[0]!, folder_id: 'f1', project_id: 'p-upload' }
+  const fetchMock = vi.fn((url: string) => Promise.resolve(url.endsWith('/transcription-queue') ? json({ queue: null }) : url === '/api/transcription-options' ? json({ options: [] }) : json({ folders, recordings: [own, other] })))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} initialFolderId="f1" />)
+  expect(await screen.findByRole('heading', { name: 'Clases', level: 1 })).toBeDefined()
+  expect(screen.getByText('2 audios · 0 transcritos')).toBeDefined()
+  // No queue panel is offered until the user asks for it; no "open the queue elsewhere" detour either.
+  expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Abrir cola de / })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Transcribir todos' }))
+  expect(await screen.findByText('Transcribir los audios de «Clases»')).toBeDefined()
+  // The queue belongs to the project, even for recordings imported elsewhere.
+  expect(fetchMock.mock.calls.some(([url]) => url === '/api/projects/p-upload/transcription-queue')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByText('Transcribir los audios de «Clases»')).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar dos.wav' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Transcribir 1 audio' }))
+  expect(await screen.findByText('Transcribir 1 audio seleccionado')).toBeDefined()
+})
+
+it('offers Transcribir todos only while something is left to transcribe', async () => {
+  const done: OrganizedRecording = { ...recordings[0]!, folder_id: 'f1', latest_job: { id: 'j1', state: 'COMPLETED' } }
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/transcription-queue') ? json({ queue: null }) : json({ folders, recordings: [done] }))))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} initialFolderId="f1" />)
+  expect(await screen.findByRole<HTMLButtonElement>('button', { name: 'Transcribir todos' })).toHaveProperty('disabled', true)
+  expect(screen.getByText('Todos los audios de este proyecto ya tienen transcripción.')).toBeDefined()
 })
 
 it('impide enviar dos veces una creación mientras espera respuesta', async () => {
@@ -367,21 +388,12 @@ it('clears finished import rows when the user changes folder', async () => {
   expect(screen.queryByText('uno.wav importado')).toBeNull()
 })
 
-it('passes the folder name when opening a project from inside a folder', async () => {
-  const inside: OrganizedRecording = { ...recordings[0]!, folder_id: 'f1' }
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: [inside] }))))
-  const onOpenProject = vi.fn()
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={onOpenProject} initialFolderId="f1" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Abrir cola de uno.wav' }))
-  expect(onOpenProject).toHaveBeenCalledWith('p1', 'f1', 'Clases')
-})
-
 const mediaAsset = (name: string) => ({ media_asset_id: 'm-' + name, project_id: 'p-upload', filename: name, media_type: 'audio', duration_ms: 1000, sha256: 'a' })
 
 it('labels the root crumb with the same text as the other screens', async () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
-  await screen.findByText('uno.wav')
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} initialFolderId="f1" />)
+  await screen.findByRole('heading', { name: 'Clases', level: 1 })
   const crumbs = screen.getByRole('navigation', { name: 'Ruta de navegación' })
   expect(within(crumbs).getByText('Inicio')).toBeDefined()
   expect(within(crumbs).queryByText('Mis proyectos')).toBeNull()
@@ -415,7 +427,7 @@ it('shows each project as one card with its name and count, above the loose reco
   const card = await screen.findByRole('button', { name: 'Abrir proyecto Clases' })
   expect(card.textContent).toContain('Clases')
   expect(card.textContent).toContain('1 audio')
-  const projects = screen.getByRole('heading', { name: 'Tus proyectos' })
+  const projects = screen.getByRole('heading', { name: 'Mis proyectos' })
   const loose = screen.getByRole('heading', { name: 'Audios sueltos' })
   expect(projects.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(card.compareDocumentPosition(loose) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -491,7 +503,7 @@ it('uploads files dropped anywhere on the folder area, not only on the drop zone
   stubMixed()
   const upload = mockUpload()
   await openClasses()
-  const area = screen.getByRole('heading', { name: 'Mis proyectos' })
+  const area = screen.getByRole('heading', { name: 'Clases', level: 1 })
   fireEvent.drop(area, { dataTransfer: { types: ['Files'], files: [new File(['a'], 'a.wav'), new File(['b'], 'b.wav')] } })
   await waitFor(() => expect(upload).toHaveBeenCalledTimes(2))
   expect(upload.mock.calls.map(([projectId, file]) => [projectId, file.name])).toEqual([['p-upload', 'a.wav'], ['p-upload', 'b.wav']])
@@ -511,7 +523,7 @@ it('uploads once per file when the drop lands on the inner drop zone', async () 
 it('allows a file drag over the folder area so the browser does not open the file', async () => {
   stubMixed()
   await openClasses()
-  const area = screen.getByRole('heading', { name: 'Mis proyectos' })
+  const area = screen.getByRole('heading', { name: 'Clases', level: 1 })
   expect(fireEvent.dragOver(area, { dataTransfer: { types: ['Files'] } })).toBe(false)
   expect(screen.getByText('Suelta los audios para subirlos a «Clases»')).toBeDefined()
   fireEvent.dragLeave(area, { dataTransfer: { types: ['Files'] } })
@@ -522,7 +534,7 @@ it('ignores drags that do not carry files', async () => {
   stubMixed()
   const upload = mockUpload()
   await openClasses()
-  const area = screen.getByRole('heading', { name: 'Mis proyectos' })
+  const area = screen.getByRole('heading', { name: 'Clases', level: 1 })
   expect(fireEvent.dragOver(area, { dataTransfer: { types: ['text/plain'] } })).toBe(true)
   fireEvent.drop(area, { dataTransfer: { types: ['text/plain'], files: [] } })
   expect(upload).not.toHaveBeenCalled()
@@ -543,7 +555,7 @@ it('ignores a second drop while an import is running', async () => {
   let finish: (value: Awaited<ReturnType<typeof mediaApi.uploadMedia>>) => void = () => undefined
   const upload = vi.spyOn(mediaApi, 'uploadMedia').mockImplementation(() => new Promise((resolve) => { finish = resolve }))
   await openClasses()
-  const area = screen.getByRole('heading', { name: 'Mis proyectos' })
+  const area = screen.getByRole('heading', { name: 'Clases', level: 1 })
   fireEvent.drop(area, { dataTransfer: { types: ['Files'], files: [new File(['a'], 'a.wav')] } })
   await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
   expect(fireEvent.dragOver(area, { dataTransfer: { types: ['Files'] } })).toBe(false)
@@ -557,7 +569,7 @@ it('adds existing recordings to the folder by id without copying anything', asyn
   const assignments: { media_asset_ids: string[]; folder_id: string | null }[] = []
   stubMixed(assignments)
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   const dialog = await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   expect(within(dialog).queryByText('dentro.wav')).toBeNull()
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar suelto-uno.wav' }))
@@ -575,7 +587,7 @@ it('cancelling the add dialog assigns nothing', async () => {
   const assignments: { media_asset_ids: string[]; folder_id: string | null }[] = []
   stubMixed(assignments)
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   const dialog = await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar suelto-uno.wav' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
@@ -587,7 +599,7 @@ it('cancelling the add dialog assigns nothing', async () => {
 it('keeps the add dialog and its selection open when the assignment fails', async () => {
   stubMixed([], 404)
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   const dialog = await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar suelto-uno.wav' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar 1 audio' }))
@@ -599,7 +611,7 @@ it('sends a single assignment when the add button is clicked twice', async () =>
   const assignments: { media_asset_ids: string[]; folder_id: string | null }[] = []
   stubMixed(assignments)
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   const dialog = await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar suelto-uno.wav' }))
   const confirm = within(dialog).getByRole('button', { name: 'Agregar 1 audio' })
@@ -614,19 +626,20 @@ it('offers the add button only inside a folder and not while an import runs', as
   vi.spyOn(mediaApi, 'uploadMedia').mockImplementation(() => new Promise(() => undefined))
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
   await screen.findByText('suelto-uno.wav')
-  expect(screen.queryByRole('button', { name: 'Agregar audios que ya tienen en V' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Más acciones del proyecto' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Abrir proyecto Clases' }))
-  const add = await screen.findByRole<HTMLButtonElement>('button', { name: 'Agregar audios que ya tienen en V' })
-  expect(add.disabled).toBe(false)
-  fireEvent.drop(screen.getByRole('heading', { name: 'Mis proyectos' }), { dataTransfer: { types: ['Files'], files: [new File(['a'], 'a.wav')] } })
-  await waitFor(() => expect(add.disabled).toBe(true))
+  fireEvent.click(await screen.findByRole('button', { name: 'Más acciones del proyecto' }))
+  const add = () => screen.getAllByRole<HTMLButtonElement>('menuitem', { hidden: true }).find((node) => node.textContent === 'Agregar audios que ya tienen en V')!
+  await waitFor(() => expect(add().disabled).toBe(false))
+  fireEvent.drop(screen.getByRole('heading', { name: 'Clases', level: 1 }), { dataTransfer: { types: ['Files'], files: [new File(['a'], 'a.wav')] } })
+  await waitFor(() => expect(add().disabled).toBe(true))
 })
 
 it('does not import files dropped on an open dialog but still blocks the browser from opening them', async () => {
   stubMixed()
   const upload = mockUpload()
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar proyecto' }))
+  await pickMenuItem('Más acciones del proyecto', 'Eliminar proyecto')
   const dialog = await screen.findByRole('dialog', { name: 'Eliminar proyecto «Clases»' })
   expect(fireEvent.dragOver(dialog, { dataTransfer: { types: ['Files'] } })).toBe(false)
   expect(screen.queryByText('Suelta los audios para subirlos a «Clases»')).toBeNull()
@@ -638,7 +651,7 @@ it('does not import files dropped on the add dialog', async () => {
   stubMixed()
   const upload = mockUpload()
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   const dialog = await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   fireEvent.drop(dialog, { dataTransfer: { types: ['Files'], files: [new File(['a'], 'a.wav')] } })
   expect(upload).not.toHaveBeenCalled()
@@ -649,7 +662,7 @@ it('closes the add dialog when the controlled folder changes (browser Back/Forwa
   const props = { onOpenJob: vi.fn(), onOpenProject: vi.fn() }
   const { rerender } = render(<OrganizedLibrary {...props} folderId="f1" />)
   await screen.findByText('dentro.wav')
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   rerender(<OrganizedLibrary {...props} folderId={null} />)
   await screen.findByText('suelto-uno.wav')
@@ -720,7 +733,7 @@ const sorted = [
   { ...recordings[1]!, media_asset_id: 'm2', filename: 'Clase 2.wav' },
   { ...recordings[0]!, media_asset_id: 'm3', filename: 'Sola.wav' },
 ]
-const rowOf = (name: string) => screen.getByText(name).closest<HTMLElement>('.voz-organized__recording')!
+const rowOf = (name: string) => screen.getByText(name).closest<HTMLElement>('tr')!
 
 it('drags every ticked recording onto a folder card and moves exactly those ids', async () => {
   const { writes } = stubOrganized(sorted)
@@ -734,13 +747,13 @@ it('drags every ticked recording onto a folder card and moves exactly those ids'
   expect(transfer.types).toContain(RECORDINGS_TYPE)
   const card = screen.getByRole('button', { name: 'Abrir proyecto Clases' })
   expect(fireEvent.dragOver(card, { dataTransfer: transfer })).toBe(false)
-  expect(card.className).toContain('voz-organized__folder--target')
+  expect(card.closest('.voz-card')!.className).toContain('voz-card--target')
   fireEvent.drop(card, { dataTransfer: transfer })
   await screen.findByText('2 audios movidos a Clases')
   expect(writes()).toEqual([{ url: '/api/library/folder-assignment', method: 'PUT', body: { media_asset_ids: ['m1', 'm2'], folder_id: 'f1' } }])
   expect(screen.queryByText('Clase 1.wav')).toBeNull()
   expect(screen.getByText('Sola.wav')).toBeDefined()
-  expect(card.className).not.toContain('voz-organized__folder--target')
+  expect(card.closest('.voz-card')!.className).not.toContain('voz-card--target')
 })
 
 it('drags only the grabbed recording when it is not part of the selection', async () => {
@@ -864,7 +877,7 @@ it('shows a single alert and no Retry when a rename fails while its dialog is op
       : json({ folders: twoFolders, recordings: mixed }),
   )))
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Renombrar proyecto' }))
+  await pickMenuItem('Más acciones del proyecto', 'Renombrar proyecto')
   const dialog = await screen.findByRole('dialog', { name: 'Renombrar proyecto' })
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Entrevistas' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar nombre' }))
@@ -876,7 +889,7 @@ it('shows a single alert and no Retry when a rename fails while its dialog is op
 it('shows a single alert and no Retry when the add dialog fails', async () => {
   stubMixed([], 404)
   await openClasses()
-  fireEvent.click(screen.getByRole('button', { name: 'Agregar audios que ya tienen en V' }))
+  await pickMenuItem('Más acciones del proyecto', 'Agregar audios que ya tienen en V')
   const dialog = await screen.findByRole('dialog', { name: 'Agregar audios que ya tienen en V' })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar suelto-uno.wav' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar 1 audio' }))
@@ -890,7 +903,7 @@ it('closes the create, rename and delete dialogs on browser navigation and when 
   const props = { onOpenJob: vi.fn(), onOpenProject: vi.fn() }
   const { rerender } = render(<OrganizedLibrary {...props} folderId="f1" />)
   await screen.findByText('dentro.wav')
-  fireEvent.click(screen.getByRole('button', { name: 'Renombrar proyecto' }))
+  await pickMenuItem('Más acciones del proyecto', 'Renombrar proyecto')
   await screen.findByRole('dialog', { name: 'Renombrar proyecto' })
   rerender(<OrganizedLibrary {...props} folderId={null} />)
   await screen.findByText('suelto-uno.wav')
@@ -898,17 +911,19 @@ it('closes the create, rename and delete dialogs on browser navigation and when 
   rerender(<OrganizedLibrary {...props} folderId="f1" />)
   await screen.findByText('dentro.wav')
   expect(screen.queryByRole('dialog')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar proyecto' }))
+  await pickMenuItem('Más acciones del proyecto', 'Eliminar proyecto')
   await screen.findByRole('dialog')
   rerender(<OrganizedLibrary {...props} folderId="f2" />)
   await screen.findByText('otra-carpeta.wav')
   expect(screen.queryByRole('dialog')).toBeNull()
+  rerender(<OrganizedLibrary {...props} folderId={null} />)
+  await screen.findByText('suelto-uno.wav')
   fireEvent.click(screen.getByRole('button', { name: 'Nuevo proyecto' }))
   await screen.findByRole('dialog', { name: 'Nuevo proyecto' })
-  rerender(<OrganizedLibrary {...props} folderId="f2" active={false} />)
+  rerender(<OrganizedLibrary {...props} folderId={null} active={false} />)
   expect(screen.queryByRole('dialog')).toBeNull()
-  rerender(<OrganizedLibrary {...props} folderId="f2" active />)
-  await screen.findByText('otra-carpeta.wav')
+  rerender(<OrganizedLibrary {...props} folderId={null} active />)
+  await screen.findByText('suelto-uno.wav')
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -972,15 +987,48 @@ const readyProjects = (...items: ReturnType<typeof legacy>[]) => ({ phase: 'read
 
 it('shows projects that are not folders as cards beside the folder projects and opens them', async () => {
   const onOpenProject = vi.fn()
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: [{ ...recordings[0]!, project_id: 'p-old' }] }))))
+  const olderRecordings = [{ ...recordings[0]!, project_id: 'p-old' }, { ...recordings[1]!, project_id: 'p-old', latest_job: { id: 'j2', state: 'COMPLETED' as const } }]
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: olderRecordings }))))
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={onOpenProject} projects={readyProjects(legacy('p-old', 'Entrevista vieja'), legacy('p-upload', 'Clases'))} />)
   const card = await screen.findByRole('button', { name: 'Abrir proyecto Entrevista vieja' })
-  expect(card.textContent).toContain('1 audio')
+  expect(card.textContent).toContain('2 audios · 1 transcrito')
   // The physical project behind the folder is not a second card.
   expect(screen.getAllByRole('button', { name: 'Abrir proyecto Clases' })).toHaveLength(1)
-  expect(screen.queryByRole('table')).toBeNull()
   fireEvent.click(card)
   expect(onOpenProject).toHaveBeenCalledWith('p-old', null, null)
+})
+
+it('shows a recording transcribed on its own once, as a loose row that can be deleted, not also as a card', async () => {
+  const onReloadProjects = vi.fn()
+  const calls: { url: string; method: string; action: string | null }[] = []
+  let current: OrganizedRecording[] = [{ ...recordings[0]!, project_id: 'p-old' }, recordings[1]!]
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method ?? 'GET', action: new Headers(init?.headers).get('X-VOZ-Action') })
+    if (init?.method === 'DELETE') { current = current.filter((item) => item.project_id !== 'p-old'); return Promise.resolve(new Response(null, { status: 204 })) }
+    return Promise.resolve(json({ folders, recordings: current }))
+  }))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onReloadProjects={onReloadProjects} projects={readyProjects(legacy('p-old', 'uno'), legacy('p2', 'dos'))} />)
+  const table = await screen.findByRole('table', { name: 'Audios sueltos' })
+  expect(within(table).getByText('uno.wav')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Abrir proyecto uno' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Abrir proyecto dos' })).toBeNull()
+  await pickMenuItem('Más acciones para uno.wav', 'Eliminar audio')
+  const dialog = await screen.findByRole('dialog', { name: 'Eliminar «uno.wav»' })
+  expect(within(dialog).getByText(/Tu archivo original, el que elegiste desde tu equipo, no se toca/)).toBeDefined()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar audio' }))
+  await waitFor(() => expect(screen.queryByText('uno.wav')).toBeNull())
+  expect(calls.filter((call) => call.method === 'DELETE')).toEqual([{ url: '/api/projects/p-old', method: 'DELETE', action: 'delete-project' }])
+  expect(onReloadProjects).toHaveBeenCalledTimes(1)
+})
+
+it('offers no delete on a loose recording that shares its project or sits in a project', async () => {
+  const shared: OrganizedRecording[] = [{ ...recordings[0]!, project_id: 'p-old' }, { ...recordings[1]!, project_id: 'p-old', folder_id: 'f1' }]
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: shared }))))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTranscribe={vi.fn()} />)
+  await screen.findByRole('table', { name: 'Audios sueltos' })
+  // uno.wav has no transcript and nothing else to do: its row has only Transcribir.
+  expect(screen.getByRole('button', { name: 'Transcribir uno.wav' })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Más acciones para uno.wav' })).toBeNull()
 })
 
 it('lists no non-folder project cards until the snapshot says which projects are folders', async () => {
@@ -998,12 +1046,13 @@ it('renames and deletes a non-folder project from its card and reloads the proje
     return Promise.resolve(init?.method ? new Response(null, { status: init.method === 'DELETE' ? 204 : 200 }) : json({ folders: [], recordings: [] }))
   }))
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onReloadProjects={onReloadProjects} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Renombrar Entrevista vieja' }))
+  await screen.findByRole('button', { name: 'Acciones de Entrevista vieja' })
+  await pickMenuItem('Acciones de Entrevista vieja', 'Renombrar')
   const dialog = await screen.findByRole('dialog', { name: 'Renombrar proyecto' })
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Entrevista' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar nombre' }))
   await waitFor(() => expect(onReloadProjects).toHaveBeenCalledTimes(1))
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar Entrevista vieja' }))
+  await pickMenuItem('Acciones de Entrevista vieja', 'Eliminar')
   const confirm = await screen.findByRole('dialog', { name: 'Eliminar «Entrevista vieja»' })
   fireEvent.click(within(confirm).getByRole('button', { name: 'Eliminar para siempre' }))
   await waitFor(() => expect(onReloadProjects).toHaveBeenCalledTimes(2))
@@ -1016,17 +1065,18 @@ it('closes the rename and delete dialogs of a non-folder project when the view i
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders: [], recordings: [] }))))
   const props = { onOpenJob: vi.fn(), onOpenProject: vi.fn(), projects: readyProjects(legacy('p-old', 'Entrevista vieja')) }
   const { rerender } = render(<OrganizedLibrary {...props} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Renombrar Entrevista vieja' }))
+  await screen.findByRole('button', { name: 'Acciones de Entrevista vieja' })
+  await pickMenuItem('Acciones de Entrevista vieja', 'Renombrar')
   await screen.findByRole('dialog', { name: 'Renombrar proyecto' })
   rerender(<OrganizedLibrary {...props} active={false} />)
   rerender(<OrganizedLibrary {...props} active />)
-  await screen.findByRole('button', { name: 'Eliminar Entrevista vieja' })
+  await screen.findByRole('button', { name: 'Acciones de Entrevista vieja' })
   expect(screen.queryByRole('dialog')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar Entrevista vieja' }))
+  await pickMenuItem('Acciones de Entrevista vieja', 'Eliminar')
   await screen.findByRole('dialog')
   rerender(<OrganizedLibrary {...props} active={false} />)
   rerender(<OrganizedLibrary {...props} active />)
-  await screen.findByRole('button', { name: 'Eliminar Entrevista vieja' })
+  await screen.findByRole('button', { name: 'Acciones de Entrevista vieja' })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -1048,66 +1098,78 @@ it('keeps the start hint away while only non-folder projects exist', async () =>
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
   await screen.findByRole('button', { name: 'Abrir proyecto Entrevista vieja' })
   expect(screen.queryByText('Crea un proyecto para empezar a importar audios.')).toBeNull()
-  expect(screen.getByRole('heading', { name: 'Tus proyectos' })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Mis proyectos' })).toBeDefined()
 })
 
-it('offers Recortar on every recording, with or without a transcript, and opens it without importing', async () => {
+it('offers Transcribir on a recording without a transcript and Transcribir de nuevo on a transcribed one, without importing', async () => {
   const withJob: OrganizedRecording = { ...recordings[1]!, latest_job: { id: 'j2', state: 'COMPLETED' } }
   const urls: string[] = []
   vi.stubGlobal('fetch', vi.fn((url: string) => { urls.push(url); return Promise.resolve(json({ folders, recordings: [recordings[0]!, withJob] })) }))
-  const onTrim = vi.fn()
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTrim={onTrim} />)
+  const onTranscribe = vi.fn()
+  const onOpenJob = vi.fn()
+  render(<OrganizedLibrary onOpenJob={onOpenJob} onOpenProject={vi.fn()} onTranscribe={onTranscribe} />)
   await screen.findByText('uno.wav')
-  expect(screen.getAllByRole('button', { name: /^Recortar / })).toHaveLength(2)
-  fireEvent.click(screen.getByRole('button', { name: 'Recortar uno.wav' }))
-  expect(onTrim).toHaveBeenCalledWith({
+  expect(screen.getAllByRole('button', { name: /^Transcribir (uno|dos)\.wav$/ })).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Transcribir uno.wav' }))
+  expect(onTranscribe).toHaveBeenCalledWith({
     project: { id: 'p1', name: 'Uno', created_at: '2026-11-01' },
     media: { media_asset_id: 'm1', project_id: 'p1', filename: 'uno.wav', media_type: 'audio', duration_ms: 1000, sha256: '' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Recortar dos.wav' }))
-  expect((onTrim.mock.lastCall?.[0] as ImportResult).media.media_asset_id).toBe('m2')
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir transcripción de dos.wav' }))
+  expect(onOpenJob).toHaveBeenCalledWith('j2', null)
+  await pickMenuItem('Más acciones para dos.wav', 'Transcribir de nuevo')
+  expect((onTranscribe.mock.lastCall?.[0] as ImportResult).media.media_asset_id).toBe('m2')
   expect(urls.every((url) => url === '/api/library/organized')).toBe(true)
 })
 
-it('offers Recortar on the recordings inside a project too', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: [{ ...recordings[0]!, folder_id: 'f1' }] }))))
-  const onTrim = vi.fn()
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTrim={onTrim} />)
+it('offers Transcribir on the recordings inside a project too', async () => {
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/transcription-queue') ? json({ queue: null }) : json({ folders, recordings: [{ ...recordings[0]!, folder_id: 'f1' }] }))))
+  const onTranscribe = vi.fn()
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTranscribe={onTranscribe} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Abrir proyecto Clases' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Recortar uno.wav' }))
-  expect(onTrim).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: 'Transcribir uno.wav' }))
+  expect(onTranscribe).toHaveBeenCalledOnce()
 })
 
 it('shows the chosen range on its row and says the queue does not use it', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTrim={vi.fn()} trims={{ m2: { startMs: 10_000, endMs: 45_000 } }} />)
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/transcription-queue') ? json({ queue: null }) : json({ folders, recordings: recordings.map((item) => ({ ...item, folder_id: 'f1' })) }))))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTranscribe={vi.fn()} initialFolderId="f1" trims={{ m2: { startMs: 10_000, endMs: 45_000 } }} />)
   await screen.findByText('uno.wav')
   expect(screen.getAllByText('Tramo 00:10–00:45')).toHaveLength(1)
-  expect(within(screen.getByText('dos.wav').parentElement as HTMLElement).getByText('Tramo 00:10–00:45')).toBeDefined()
-  expect(within(screen.getByText('uno.wav').parentElement as HTMLElement).queryByText(/^Tramo /)).toBeNull()
-  expect(screen.getByText(/la cola transcribe grabaciones completas/i)).toBeDefined()
+  expect(within(screen.getByText('dos.wav').closest('td') as HTMLElement).getByText('Tramo 00:10–00:45')).toBeDefined()
+  expect(within(screen.getByText('uno.wav').closest('td') as HTMLElement).queryByText(/^Tramo /)).toBeNull()
+  expect(screen.getByText(/«Transcribir todos» transcribe los audios completos/)).toBeDefined()
 })
 
 it('shows no range note when no row has a range', async () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTrim={vi.fn()} trims={{}} />)
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTranscribe={vi.fn()} trims={{}} />)
   await screen.findByText('uno.wav')
-  expect(screen.queryByText(/la cola transcribe grabaciones completas/i)).toBeNull()
+  expect(screen.queryByText(/transcribe los audios completos/)).toBeNull()
 })
 
-it('offers no Recortar when nothing handles it', async () => {
+it('offers no Transcribir per row when nothing handles it', async () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
   await screen.findByText('uno.wav')
-  expect(screen.queryByRole('button', { name: /^Recortar / })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Transcribir (uno|dos)\.wav$/ })).toBeNull()
 })
 
-it('opens a recording of unknown duration too, so the trim screen can explain why it cannot be trimmed', async () => {
+it('opens a recording of unknown duration too, so its screen can explain why it cannot be trimmed', async () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: [{ ...recordings[0]!, duration_ms: null }] }))))
-  const onTrim = vi.fn()
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTrim={onTrim} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Recortar uno.wav' }))
-  expect((onTrim.mock.lastCall?.[0] as ImportResult).media.duration_ms).toBeNull()
+  const onTranscribe = vi.fn()
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTranscribe={onTranscribe} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Transcribir uno.wav' }))
+  expect((onTranscribe.mock.lastCall?.[0] as ImportResult).media.duration_ms).toBeNull()
+})
+
+it('offers "Transcribir un audio" beside the loose recordings when the shell handles it', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
+  const onNewTranscription = vi.fn()
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onNewTranscription={onNewTranscription} />)
+  const loose = await screen.findByRole('region', { name: 'Audios sueltos' })
+  fireEvent.click(within(loose).getByRole('button', { name: 'Transcribir un audio' }))
+  expect(onNewTranscription).toHaveBeenCalledOnce()
 })
 
 it('offers "Nuevo proyecto…" as a destination, so audios can be moved when no project is a folder yet', async () => {
@@ -1133,6 +1195,7 @@ it('offers "Nuevo proyecto…" as a destination, so audios can be moved when no 
 const oldRecordings = [
   { ...recordings[0]!, media_asset_id: 'o1', filename: 'Suelto.wav', project_id: 'p-x' },
   { ...recordings[1]!, media_asset_id: 'o2', filename: 'Vieja.wav', project_id: 'p-old' },
+  { ...recordings[1]!, media_asset_id: 'o3', filename: 'Vieja 2.wav', project_id: 'p-old' },
 ]
 const calls = (writes: () => { url: string; method: string; body: unknown }[]) => writes().map((call) => [call.method, call.url, call.body])
 
@@ -1153,7 +1216,7 @@ it('lists every project shown on Home in "Mover a" and adopts an older one befor
 })
 
 it('hides an older project whose audios are all organized, and does not offer it as a destination', async () => {
-  const placed = [{ ...oldRecordings[1]!, folder_id: 'f1' }, oldRecordings[0]!]
+  const placed = [{ ...oldRecordings[1]!, folder_id: 'f1' }, { ...oldRecordings[2]!, folder_id: 'f1' }, oldRecordings[0]!]
   stubOrganized(placed)
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
   await screen.findByText('Suelto.wav')
@@ -1165,7 +1228,8 @@ it('hides an older project whose audios are all organized, and does not offer it
 it('merges a project into another from its own page and goes back to Home', async () => {
   const { writes } = stubOrganized([{ ...oldRecordings[0]!, folder_id: 'f1' }], [...folders, { id: 'f2', name: 'Otros', upload_project_id: 'p-o' }])
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} initialFolderId="f1" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Combinar en otro proyecto…' }))
+  await screen.findByRole('button', { name: 'Más acciones del proyecto' })
+  await pickMenuItem('Más acciones del proyecto', 'Combinar en otro proyecto…')
   const dialog = await screen.findByRole('dialog', { name: 'Combinar «Clases» en otro proyecto' })
   expect(within(dialog).getByRole('button', { name: 'Combinar' }).hasAttribute('disabled')).toBe(true)
   fireEvent.change(within(dialog).getByRole('combobox', { name: 'Combinar en' }), { target: { value: 'f2' } })
@@ -1180,7 +1244,8 @@ it('merges an older project card into a project: it becomes a project and then m
   const { writes } = stubOrganized(oldRecordings)
   const onReloadProjects = vi.fn()
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onReloadProjects={onReloadProjects} projects={readyProjects(legacy('p-old', 'Entrevista vieja'))} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Combinar Entrevista vieja en otro proyecto' }))
+  await screen.findByRole('button', { name: 'Acciones de Entrevista vieja' })
+  await pickMenuItem('Acciones de Entrevista vieja', 'Combinar en otro proyecto…')
   const dialog = await screen.findByRole('dialog', { name: 'Combinar «Entrevista vieja» en otro proyecto' })
   fireEvent.change(within(dialog).getByRole('combobox', { name: 'Combinar en' }), { target: { value: 'f1' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Combinar' }))

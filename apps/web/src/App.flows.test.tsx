@@ -623,7 +623,9 @@ describe('abrir lo guardado', () => {
     api.state.jobs = [job('COMPLETED', { progress: 1, transcript_id: 't1' })]
     render(<App />)
 
-    expect(await screen.findByRole('button', { name: 'Abrir proyecto Clase' })).toBeDefined()
+    // A project holding a single recording is listed as that recording, not as a card of one.
+    expect(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Abrir proyecto Clase' })).toBeNull()
     expect(screen.queryByRole('table', { name: 'Proyectos' })).toBeNull()
     expect(api.calls.some((call) => call.path === '/api/projects')).toBe(true)
   })
@@ -643,7 +645,7 @@ describe('abrir lo guardado', () => {
 
     expect(await screen.findByText('No se pudo completar la acción')).toBeDefined()
     fail = false
-    fireEvent.click(within(screen.getByRole('region', { name: 'Mis proyectos' })).getByRole('button', { name: 'Reintentar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByText('No hay audios sueltos.')).toBeDefined()
   })
 
@@ -658,11 +660,11 @@ describe('abrir lo guardado', () => {
     expect(screen.getByRole('heading', { name: 'clase.wav' })).toBeDefined()
   })
 
-  it('Recortar on a never-transcribed row opens its trim screen without importing, transcribes only the range and shows it on the row', async () => {
+  it('Transcribir on a never-transcribed row opens its trim screen without importing, transcribes only the range and shows it on the row', async () => {
     api.state.looseRecording = true
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Recortar clase.wav' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Transcribir clase.wav' }))
     expect(window.location.hash).toBe('#/nueva')
     expect(await screen.findByRole('heading', { name: 'Motor y calidad' })).toBeDefined()
     expect(screen.getByRole('heading', { name: 'clase.wav' })).toBeDefined()
@@ -692,17 +694,17 @@ describe('abrir lo guardado', () => {
 
     window.location.hash = '#/'
     expect(await screen.findByText('Tramo 00:10–00:40')).toBeDefined()
-    // Trimming it again starts from the range already chosen.
-    fireEvent.click(screen.getByRole('button', { name: 'Recortar clase.wav' }))
+    // Opening it again starts from the range already chosen.
+    fireEvent.click(screen.getByRole('button', { name: 'Transcribir clase.wav' }))
     expect(await screen.findByRole<HTMLInputElement>('textbox', { name: 'Inicio (mm:ss)' })).toHaveProperty('value', '00:10')
   })
 
-  it('Recortar also works on a recording without a measured duration, and says it cannot be trimmed', async () => {
+  it('Transcribir also works on a recording without a measured duration, and says it cannot be trimmed', async () => {
     api.state.looseRecording = true
     api.state.looseDurationMs = null
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Recortar clase.wav' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Transcribir clase.wav' }))
     expect(await screen.findByText(/no se conoce la duración/i)).toBeDefined()
     expect(screen.getByRole('textbox', { name: 'Inicio (mm:ss)' }).hasAttribute('disabled')).toBe(true)
   })
@@ -722,8 +724,8 @@ describe('abrir lo guardado', () => {
     fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Analítica' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crear proyecto' }))
     expect(await screen.findByText('Este proyecto está vacío.')).toBeDefined()
-    expect(screen.getByText('Analítica')).toBeDefined()
-    expect(within(library).getByLabelText(/suelta aquí/i)).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Analítica' })).toBeDefined()
+    expect(screen.getByLabelText(/suelta aquí/i)).toBeDefined()
     expect(api.calls.find((call) => call.path === '/api/library/folders')?.body).toEqual({ name: 'Analítica' })
   })
 
@@ -741,7 +743,7 @@ describe('abrir lo guardado', () => {
     window.location.hash = '#/f/folder-1'
     render(<App />)
 
-    expect(await screen.findByText('Analítica')).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Analítica' })).toBeDefined()
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' }))
     expect(window.location.hash).toBe('#/t/job-1')
     const breadcrumb = await screen.findByRole('link', { name: 'Analítica' })

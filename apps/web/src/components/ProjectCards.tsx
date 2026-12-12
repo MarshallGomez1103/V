@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
-import { IconButton, Modal, TextInput } from '@carbon/react'
-import { Edit, Folder, Merge, TrashCan } from '@carbon/icons-react'
+import { Modal, TextInput } from '@carbon/react'
 
 import { deleteProject, renameProject, type LibraryItem } from '../api/library'
 import { ProjectError } from '../api/projects'
 import { translate, useI18n } from '../i18n/i18n'
+import { CollectionCard } from './CollectionCard'
 import { Notice } from './Notice'
 
 const MAX_NAME = 200
@@ -139,6 +139,8 @@ interface ProjectCardsProps {
   items: LibraryItem[]
   /** Recordings that belong to the project, shown on its card. */
   count: (item: LibraryItem) => number
+  /** How many of them already have a transcript. */
+  done?: (item: LibraryItem) => number
   onOpen: (item: LibraryItem) => void
   onReload: () => void
   /** Opens the merge dialog for a project (it becomes a library project first). */
@@ -146,25 +148,26 @@ interface ProjectCardsProps {
 }
 
 /** One card per project that is not a folder, with the same open action plus rename and delete. */
-export function ProjectCards({ items, count, onOpen, onReload, onMerge }: ProjectCardsProps) {
-  const { t, tn } = useI18n()
+export function ProjectCards({ items, count, done, onOpen, onReload, onMerge }: ProjectCardsProps) {
+  const { t } = useI18n()
   const [renaming, setRenaming] = useState<LibraryItem | null>(null)
   const [deleting, setDeleting] = useState<LibraryItem | null>(null)
   return (
     <>
       {items.map((item) => (
-        <div className="voz-organized__project" key={item.project_id}>
-          <button type="button" className="voz-organized__folder" aria-label={t('lib.project.named', { name: item.name })} onClick={() => { onOpen(item) }}>
-            <Folder size={32} aria-hidden="true" />
-            <span className="voz-organized__folder-name">{item.name}</span>
-            <span className="voz-organized__folder-count">{tn('organized.folder.count', count(item))}</span>
-          </button>
-          <div className="voz-organized__project-actions">
-            {onMerge ? <IconButton kind="ghost" size="sm" label={t('organized.merge.named', { name: item.name })} onClick={() => { onMerge(item) }}><Merge /></IconButton> : null}
-            <IconButton kind="ghost" size="sm" label={t('lib.rename.named', { name: item.name })} onClick={() => { setRenaming(item) }}><Edit /></IconButton>
-            <IconButton kind="ghost" size="sm" label={t('lib.delete.named', { name: item.name })} onClick={() => { setDeleting(item) }}><TrashCan /></IconButton>
-          </div>
-        </div>
+        <CollectionCard
+          key={item.project_id}
+          name={item.name}
+          count={count(item)}
+          done={done?.(item) ?? 0}
+          openLabel={t('lib.project.named', { name: item.name })}
+          onOpen={() => { onOpen(item) }}
+          actions={[
+            { id: 'rename', label: t('lib.rename'), onClick: () => { setRenaming(item) } },
+            ...(onMerge ? [{ id: 'merge', label: t('organized.merge'), onClick: () => { onMerge(item) } }] : []),
+            { id: 'delete', label: t('lib.delete'), danger: true, onClick: () => { setDeleting(item) } },
+          ]}
+        />
       ))}
       {renaming ? <RenameDialog item={renaming} onClose={() => { setRenaming(null) }} onDone={() => { setRenaming(null); onReload() }} /> : null}
       {deleting ? <DeleteDialog item={deleting} onClose={() => { setDeleting(null) }} onDone={() => { setDeleting(null); onReload() }} /> : null}

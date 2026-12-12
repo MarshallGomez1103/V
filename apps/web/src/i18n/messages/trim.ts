@@ -48,8 +48,8 @@ export const trim = {
   'trim.column': ['Recorte', 'Trim'],
   'trim.row': ['Tramo {start}–{end}', 'Range {start}–{end}'],
   'trim.queueNote': [
-    'El tramo se usa al pulsar «Transcribir» en la pantalla de recorte; la cola transcribe grabaciones completas.',
-    'The range is used when you press “Transcribe” on the trim screen; the queue transcribes whole recordings.',
+    'El tramo elegido solo se usa al transcribir ese audio por separado; «Transcribir todos» transcribe los audios completos.',
+    'The chosen range is only used when you transcribe that recording on its own; “Transcribe all” transcribes whole recordings.',
   ],
   'trim.blocked': ['Corrige el tramo para empezar.', 'Fix the range to start.'],
 } as const satisfies Catalog

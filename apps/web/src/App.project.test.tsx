@@ -57,37 +57,36 @@ describe('App · proyecto', () => {
     const calls = stubApi()
     render(<App />)
 
-    expect(await screen.findByRole('table', { name: 'Grabaciones del proyecto' })).toBeDefined()
+    expect(await screen.findByRole('table', { name: 'Audios del proyecto' })).toBeDefined()
     expect(await screen.findByRole('heading', { level: 1, name: 'Clase' })).toBeDefined()
     expect(calls('/api/projects/p1/recordings')).toBe(1)
   })
 
-  it('«Abrir proyecto» navega a #/p/<id> y al volver a Inicio se recarga la biblioteca', async () => {
+  it('#/p/<id> y vuelta a Inicio recarga la biblioteca', async () => {
+    window.location.hash = '#/p/p1'
     const calls = stubApi()
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir cola de a.wav' }))
-    expect(window.location.hash).toBe('#/p/p1')
-    expect(await screen.findByRole('table', { name: 'Grabaciones del proyecto' })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Abrir cola de a.wav' })).toBeNull()
+    expect(await screen.findByRole('table', { name: 'Audios del proyecto' })).toBeDefined()
     const before = calls('/api/library')
 
     act(() => {
       window.location.hash = '#/'
     })
-    expect(await screen.findByRole('button', { name: 'Abrir cola de a.wav' })).toBeDefined()
+    // A project with one recording reads on Home as that loose recording.
+    expect(await screen.findByRole('button', { name: 'Transcribir a.wav' })).toBeDefined()
     await vi.waitFor(() => {
       expect(calls('/api/library')).toBeGreaterThan(before)
     })
-    expect(screen.queryByRole('table', { name: 'Grabaciones del proyecto' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Audios del proyecto' })).toBeNull()
   })
 
-  it('«Recortar» en la tabla del proyecto abre la pantalla de recorte con esa grabación', async () => {
+  it('«Transcribir» en la tabla del proyecto abre la pantalla de recorte con esa grabación', async () => {
     window.location.hash = '#/p/p1'
     stubApi()
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Recortar a.wav' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Transcribir a.wav' }))
     expect(window.location.hash).toBe('#/nueva')
     expect(await screen.findByRole('heading', { name: 'a.wav' })).toBeDefined()
     expect(await screen.findByRole('textbox', { name: 'Inicio (mm:ss)' })).toBeDefined()
