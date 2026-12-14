@@ -621,13 +621,17 @@ with real evidence and no private material.
 
 Scope: live transcription from a microphone or an audio stream while it is being
 captured, local-first, with the same explicit-consent principle for cloud
-providers as batch transcription. Planned: no design or technology is chosen yet.
+providers as batch transcription. Design: [ADR-0017](docs/adr/0017-live-transcription.md)
+(Parakeet through sherpa-onnx, utterance re-decoding, plain HTTP).
 
-- [ ] **S17.01** Review the current codebase and record an ADR for real-time STT (engine, transport and boundaries).
-- [ ] **S17.02** Define the streaming audio capture and transport contract (API).
-- [ ] **S17.03** Implement a local streaming engine adapter behind a port.
-- [ ] **S17.04** Show the live transcript in the UI.
+- [x] **S17.01** Review the current codebase and record an ADR for real-time STT (engine, transport and boundaries).
+- [x] **S17.02** Define the streaming audio capture and transport contract (API).
+- [x] **S17.03** Implement a local streaming engine adapter behind a port.
+- [x] **S17.04** Show the live transcript in the UI.
 - [ ] **S17.05** Add tests, a latency budget and CI coverage for the live path.
+  Tests and CI cover the segmenter, the child protocol, the API and the page;
+  the page shows each response time. Still open: a latency budget measured
+  with a real Parakeet model.
 
 **Exit criterion:** a person can transcribe live audio on their own machine with
 measured latency, with no cloud call unless they explicitly chose that provider.

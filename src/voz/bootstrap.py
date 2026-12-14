@@ -101,6 +101,7 @@ from voz.domain.entities.transcription_job import TranscriptionJob
 from voz.infrastructure.asr.catalog import FasterWhisperModelCatalog
 from voz.infrastructure.asr.faster_whisper import FasterWhisperProvider
 from voz.infrastructure.asr.hardware import CTranslate2HardwareProbe
+from voz.infrastructure.asr.live_session import LiveSessions
 from voz.infrastructure.asr.options import (
     FasterWhisperRuntimeProbe,
     LocalTranscriptionModelCatalog,
@@ -231,6 +232,7 @@ from voz.interfaces.api.job_views import job_view as job_view_without_selection
 from voz.interfaces.api.jobs import create_jobs_router, job_view
 from voz.interfaces.api.library import create_library_router
 from voz.interfaces.api.library_folders import create_library_folders_router
+from voz.interfaces.api.live import create_live_router
 from voz.interfaces.api.media import create_media_router
 from voz.interfaces.api.media_stream import create_media_stream_router
 from voz.interfaces.api.model_tasks import create_model_tasks_router
@@ -763,6 +765,7 @@ def create_app(
         async def _shutdown(self) -> None:
             model_tasks.stop()
             custom_uploads.close()
+            live_sessions.close()
             # Signal both before waiting, so they stop in parallel under one deadline.
             runner.request_stop()
             synthesis_runner.request_stop()
@@ -784,6 +787,7 @@ def create_app(
             if owns_engine:
                 resolved_engine.dispose()
 
+    live_sessions = LiveSessions(custom_models, temp_root=resolved_paths.cache)
     lifespan = Lifespan()
 
     application = FastAPI(
@@ -800,6 +804,7 @@ def create_app(
     application.include_router(health_router)
     application.include_router(create_shutdown_router(request_shutdown))
     application.include_router(create_desktop_shortcut_router(desktop_shortcut))
+    application.include_router(create_live_router(live_sessions))
     application.include_router(
         create_app_update_router(
             GitSelfUpdate() if self_update is None else self_update

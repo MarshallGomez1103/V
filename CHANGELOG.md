@@ -19,6 +19,10 @@ former product name VOZ where they describe it.
   reports each finding with its segments. A built-in `default` policy works
   with no setup; others are saved under `/api/verification/policies`. The
   checks are deterministic and never change the transcript (ADR-0014).
+- Live transcription: a new **En vivo** page listens to the microphone and
+  shows the text while you speak, with an imported Parakeet (or Whisper)
+  sherpa-onnx model. Each pause closes a line; copy or download the text.
+  Everything runs on this computer (ADR-0017).
 - Update V from the app: when `main` has new changes, an Update button appears
   in the header. It fast-forwards this folder's git checkout and then offers
   to close V so it opens with the new version. Edited files, local commits or
