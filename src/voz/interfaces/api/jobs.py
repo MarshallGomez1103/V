@@ -345,6 +345,20 @@ def create_jobs_router(
             ]
         }
 
+    def get_transcript(transcript_id: UUID) -> dict[str, object]:
+        transcript = transcripts_repo.get(transcript_id)
+        if transcript is None:
+            raise api_error(
+                404, "transcript_not_found", "The transcript does not exist."
+            )
+        return {
+            "id": str(transcript.id),
+            "project_id": str(transcript.project_id),
+            "media_asset_id": str(transcript.media_asset_id),
+            "language": transcript.language,
+            "segment_count": len(segments_repo.list_by_transcript(transcript_id)),
+        }
+
     def list_segments(transcript_id: UUID) -> dict[str, object]:
         if transcripts_repo.get(transcript_id) is None:
             raise api_error(
@@ -397,6 +411,9 @@ def create_jobs_router(
         "/jobs/{job_id}/cancel", cancel_job, methods=["POST"], status_code=202
     )
     router.add_api_route("/jobs/{job_id}/preview", job_preview, methods=["GET"])
+    router.add_api_route(
+        "/transcripts/{transcript_id}", get_transcript, methods=["GET"]
+    )
     router.add_api_route(
         "/transcripts/{transcript_id}/segments", list_segments, methods=["GET"]
     )

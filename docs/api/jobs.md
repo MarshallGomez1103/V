@@ -48,6 +48,7 @@ returned something unusable), 503 `media_storage_unavailable`, 507
 | `GET /api/jobs/{job_id}` | — | `JobView`; 404 `job_not_found` |
 | `GET /api/jobs?project_id=` | — | `{"jobs": [JobView]}` of that project, newest first. `project_id` is required (a missing or malformed value gives the standard 422 validation payload) |
 | `POST /api/jobs/{job_id}/cancel` | — | 202 `JobView` (CANCELLING/CANCELLED); 404 `job_not_found`; 409 `job_terminal` |
+| `GET /api/transcripts/{transcript_id}` | — | `{"id","project_id","media_asset_id","language","segment_count"}`; 404 `transcript_not_found` |
 | `GET /api/transcripts/{transcript_id}/segments` | — | `{"segments": [SegmentItem]}` (item shape in [segments.md](segments.md)); 404 `transcript_not_found` |
 | `GET /api/jobs/{job_id}/events` | — | `text/event-stream` (see below) |
 | `GET /api/jobs/{job_id}/preview?after_ms=` | — | `{"segments": [{"start_ms","end_ms","text"}]}`; 404 `job_not_found` (see "Live preview") |
