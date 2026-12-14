@@ -6,6 +6,8 @@ export const addModel = {
   'addModel.link': ['Enlace de descarga o repositorio de Hugging Face', 'Download link or Hugging Face repository'],
   'addModel.linkHelp': ['Pega un enlace de archivo o un repositorio (organización/modelo). Al confirmar, se descargará en este PC. V solo admite pesos compatibles con sus motores y nunca ejecuta código del repositorio.', 'Paste a file link or repository (organization/model). After confirmation, it will be downloaded to this computer. V only accepts weights compatible with its engines and never runs repository code.'],
   'addModel.optionalName': ['Nombre del modelo (opcional)', 'Model name (optional)'],
+  'addModel.recommended': ['Recomendado para transcribir: Parakeet V3 de NVIDIA, el modelo que Handy usa por defecto. Unos 490 MB, 25 idiomas europeos con español, funciona en CPU.', 'Recommended for transcription: NVIDIA Parakeet V3, the model Handy uses by default. About 490 MB, 25 European languages including Spanish, runs on the CPU.'],
+  'addModel.recommended.use': ['Usar Parakeet V3', 'Use Parakeet V3'],
   'addModel.checkLink': ['Comprobar enlace', 'Check link'],
   'addModel.experimental': ['Sherpa ONNX ASR es experimental. La validación al instalar no mide la calidad de transcripción.', 'Sherpa ONNX ASR is experimental. Installation validation does not measure transcription quality.'],
   'addModel.suggested': ['Formato sugerido; se comprobará cargando el modelo al instalar.', 'Suggested format; the model will be checked by loading it during installation.'],

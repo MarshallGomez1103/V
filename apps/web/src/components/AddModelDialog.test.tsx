@@ -94,6 +94,26 @@ describe('AddModelDialog', () => {
     expect(api.installCustomModel).not.toHaveBeenCalled()
   })
 
+  it('fills the recommended Parakeet V3 link and still asks before downloading', async () => {
+    render(<AddModelDialog onClose={vi.fn()} onCompleted={vi.fn()} />)
+    expect(screen.getByText(/el modelo que Handy usa por defecto/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar Parakeet V3' }))
+    expect(screen.getByLabelText<HTMLInputElement>('Enlace de descarga o repositorio de Hugging Face').value).toBe(api.RECOMMENDED_ASR.url)
+    expect(screen.getByLabelText<HTMLInputElement>('Nombre del modelo (opcional)').value).toBe('Parakeet TDT 0.6B v3')
+    expect(api.previewCustomModel).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Comprobar enlace' }))
+    await screen.findByRole('button', { name: 'Confirmar e instalar' })
+    expect(api.previewCustomModel).toHaveBeenCalledWith(expect.objectContaining({
+      engine: 'auto', source_type: 'url', source: api.RECOMMENDED_ASR.url, display_name: 'Parakeet TDT 0.6B v3', license: 'CC-BY-4.0',
+    }), expect.any(AbortSignal))
+    expect(api.installCustomModel).not.toHaveBeenCalled()
+  })
+
+  it('hides the Parakeet V3 shortcut when Sherpa ONNX ASR is not installed', () => {
+    render(<AddModelDialog onClose={vi.fn()} onCompleted={vi.fn()} availableEngines={['faster-whisper']} />)
+    expect(screen.queryByRole('button', { name: 'Usar Parakeet V3' })).toBeNull()
+  })
+
   it('marks the experimental ASR preview without treating loading as quality validation', async () => {
     vi.mocked(api.previewCustomModel).mockResolvedValue({ ...PREVIEW,
       family: 'whisper', descriptor: { ...PREVIEW.descriptor, provider_id: 'sherpa-onnx-asr' },

@@ -184,3 +184,13 @@ export function selectFolderFiles(files: readonly File[], engine: string): {
   if (!selected.length) throw customModelError('custom_model_invalid')
   return { files: selected, totalBytes, ignoredCount: files.length - selected.length }
 }
+
+// The speech-to-text model Handy recommends by default (handy.computer/docs/models): NVIDIA Parakeet TDT
+// 0.6B v3 in the sherpa-onnx int8 export, ~490 MB, 25 European languages. The link only fills the form;
+// «Comprobar enlace» still shows its size and nothing downloads until the person confirms.
+export const RECOMMENDED_ASR = {
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2',
+  name: 'Parakeet TDT 0.6B v3',
+  license: 'CC-BY-4.0',
+  engine: 'sherpa-onnx-asr',
+} as const

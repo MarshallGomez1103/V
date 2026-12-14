@@ -53,6 +53,15 @@ claim that every ONNX export or language works.
 
 ## NeMo transducer verification
 
+The Models screen offers this export as a one-tap suggestion: **Usar Parakeet
+V3** in the custom import dialog fills its release link, name and license. It is
+the model the open-source dictation app [Handy](https://handy.computer/docs/models)
+recommends by default. The link still goes through the ordinary preview and
+explicit confirmation, and the installed archive is validated like any other
+custom import. The published archive was about 488 MB on 2026-12-14, which is
+not the size recorded below, so the digest below may not match the current
+upload; V does not pin it.
+
 The [Parakeet TDT 0.6B v3 int8 sherpa export](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/offline-transducer/nemo-transducer-models.html)
 completed a short CPU smoke check on 2026-10-20 through V's isolated provider,
 using two threads and one synthetic Spanish clip of approximately 5.18 seconds.
