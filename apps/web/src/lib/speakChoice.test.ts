@@ -66,6 +66,16 @@ describe('resolveChoice', () => {
     expect(choice.speed).toBe(1)
   })
 
+  it('sin preferencia, en español prefiere una voz hecha para el español a Kokoro', () => {
+    const kitten = { ...KOKORO, model_id: 'kitten', languages: ['en'], voices: [] }
+    expect(resolveChoice(options(kitten, KOKORO, PIPER), {}, 'es').model.model_id).toBe('piper-es')
+    expect(resolveChoice(options(kitten, KOKORO), {}, 'es').model.model_id).toBe('kokoro')
+    expect(resolveChoice(options(kitten, KOKORO, PIPER), {}, 'en').model.model_id).toBe('kitten')
+    expect(resolveChoice(options(KOKORO, PIPER), { model: 'sherpa-onnx:kokoro' }, 'es').model.model_id).toBe(
+      'kokoro',
+    )
+  })
+
   it('un modelo de un solo idioma no envía idioma', () => {
     const choice = resolveChoice(options(PIPER), {}, 'es')
     expect(choice.language).toBeNull()
