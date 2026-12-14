@@ -32,21 +32,21 @@ export const errors = {
   ],
   'err.upload.generic': ['No se pudo importar el archivo.', 'Could not import the file.'],
   'err.project.project_name_invalid': [
-    'El nombre del proyecto no es válido.',
-    'The project name is not valid.',
+    'El nombre no es válido.',
+    'The name is not valid.',
   ],
   'err.project.project_not_found': ['La carpeta ya no existe.', 'The folder no longer exists.'],
   'err.project.generic': [
-    'No se pudo completar la operación con el proyecto.',
-    'Could not complete the project operation.',
+    'No se pudo completar la operación.',
+    'Could not complete the operation.',
   ],
   'err.project.invalid_project': [
-    'La API devolvió un proyecto inválido.',
-    'The API returned an invalid project.',
+    'La API devolvió un elemento de la biblioteca inválido.',
+    'The API returned an invalid library item.',
   ],
   'err.project.invalid_list': [
-    'La API devolvió una lista de proyectos inválida.',
-    'The API returned an invalid project list.',
+    'La API devolvió una biblioteca inválida.',
+    'The API returned an invalid library.',
   ],
 
   // HTTP genérico
@@ -70,8 +70,8 @@ export const errors = {
   // Trabajos
   'err.job.project_not_found': ['La carpeta ya no existe.', 'The folder no longer exists.'],
   'err.job.media_asset_not_found': [
-    'La grabación ya no existe en el proyecto.',
-    'The recording no longer exists in the project.',
+    'La grabación ya no existe.',
+    'The recording no longer exists.',
   ],
   'err.job.option_unknown': [
     'La opción de transcripción elegida no está disponible.',
@@ -161,7 +161,7 @@ export const errors = {
     'El glosario no es válido: revisa el número de términos y su longitud.',
     'The glossary is not valid: check the number of terms and their length.',
   ],
-  'err.glossary.project_not_found': ['El proyecto ya no existe.', 'The project no longer exists.'],
+  'err.glossary.project_not_found': ['La carpeta o el audio ya no existe.', 'The folder or audio no longer exists.'],
   'err.glossary.generic': [
     'No se pudo completar la operación con el glosario.',
     'Could not complete the glossary operation.',
@@ -219,8 +219,8 @@ export const errors = {
     'The speaker model is missing. Install it in Models and try again.',
   ],
   'err.speaker.job_already_active': [
-    'Ya hay un trabajo en curso en este proyecto. Espera a que termine.',
-    'A job is already running in this project. Wait for it to finish.',
+    'Ya hay otro trabajo en curso. Espera a que termine.',
+    'Another job is already running. Wait for it to finish.',
   ],
   'err.speaker.rediarize_unavailable': [
     'Esta transcripción no se puede recalcular: solo una transcripción completada puede volver a identificar a sus hablantes.',

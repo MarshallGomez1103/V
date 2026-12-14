@@ -275,11 +275,11 @@ async function importAndTranscribe() {
   fireEvent.change(await screen.findByLabelText(/suelta aquí tu audio o video/i), {
     target: { files: [file] },
   })
-  fireEvent.change(screen.getByLabelText('Nombre del proyecto'), {
+  fireEvent.change(screen.getByLabelText('Nombre'), {
     target: { value: PROJECT.name },
   })
   fireEvent.click(
-    screen.getByRole('button', { name: 'Crear proyecto e importar' }),
+    screen.getByRole('button', { name: 'Importar audio' }),
   )
   expect(await screen.findByRole('heading', { name: 'clase.wav' })).toBeDefined()
 
