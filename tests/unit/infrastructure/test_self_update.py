@@ -123,7 +123,8 @@ def test_an_unreachable_origin_is_reported_without_raising(
     repos: tuple[Path, Path], tmp_path: Path
 ) -> None:
     _, checkout = repos
-    shutil.rmtree(tmp_path / "origin.git")
+    # Renaming works on Windows too, where git leaves its objects read-only.
+    (tmp_path / "origin.git").rename(tmp_path / "moved.git")
 
     assert GitSelfUpdate(checkout).check() == UpdateStatus(
         "unavailable", reason="fetch_failed"
