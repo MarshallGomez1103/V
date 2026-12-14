@@ -12,30 +12,30 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@carbon/icons-react": "11.89.0",
-    "@carbon/react": "1.117.0",
-    "@fontsource-variable/roboto-flex": "5.3.0",
+    "@carbon/icons-react": "11.93.0",
+    "@carbon/react": "1.122.1",
+    "@fontsource-variable/roboto-flex": "5.3.2",
     "@material/material-color-utilities": "0.4.0",
-    "react": "19.2.7",
-    "react-dom": "19.2.7"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@testing-library/dom": "10.4.1",
-    "@testing-library/react": "16.3.2",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/node": "24.13.3",
-    "@types/react": "19.2.17",
-    "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "6.0.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-refresh": "0.5.3",
-    "globals": "17.7.0",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.15.0",
     "jsdom": "29.1.1",
-    "sass": "1.105.1",
+    "sass": "1.108.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0",
-    "vite": "8.2.4",
+    "vite": "8.4.1",
     "vitest": "4.1.12"
   }
 }
