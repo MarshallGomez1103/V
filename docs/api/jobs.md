@@ -53,6 +53,8 @@ returned something unusable), 503 `media_storage_unavailable`, 507
 | `GET /api/jobs/{job_id}/preview?after_ms=` | — | `{"segments": [{"start_ms","end_ms","text"}]}`; 404 `job_not_found` (see "Live preview") |
 | `POST /api/transcripts/{transcript_id}/rediarize` | `{"speakers"?: {...}}` | 202 `JobView` (see "Recomputing speakers") |
 | `POST /api/shutdown` | header `X-VOZ-Action: shutdown` | 202 `{"status":"stopping"}`; 403 `shutdown_forbidden`; 501 `shutdown_unavailable` (see "Shutting down the server") |
+| `GET /api/update` | — | `{"state","behind","reason"}` (see "Updating V") |
+| `POST /api/update` | header `X-VOZ-Action: update` | 200 `{"state","behind","reason"}`; 403 `update_forbidden` (see "Updating V") |
 | `GET /api/desktop-shortcut` | — | `{"supported","exists","broken","path"}` (see "Desktop icon") |
 | `POST /api/desktop-shortcut` | header `X-VOZ-Action: desktop-shortcut` | 201 `{"supported","exists","broken","path"}`; 403 `desktop_shortcut_forbidden`; 409 `desktop_shortcut_unsupported`; 500 `desktop_shortcut_failed` |
 | `DELETE /api/desktop-shortcut` | header `X-VOZ-Action: remove-desktop-shortcut` | 200 `{"supported","exists","broken","path"}`; 403 `desktop_shortcut_forbidden`; 500 `desktop_shortcut_remove_failed` |
@@ -224,6 +226,19 @@ Ctrl+C. The process ends with code 0 and the job in progress stays recoverable o
 reopening. 501 `shutdown_unavailable` if the server was not launched by the `voz`
 command (for example `uvicorn voz.bootstrap:app` directly). After the response
 the client must assume the API stops answering.
+
+### Updating V (`/api/update`)
+
+Intended for the web UI's update button when V runs from a git checkout of its
+repository. `GET` runs `git fetch origin main` and answers the state:
+`up_to_date`, `available` (with `behind`, the number of new commits),
+`blocked` (with `reason`: `not_on_main`, `local_commits` or `local_changes`) or
+`unavailable` (with `reason`: `git_missing`, `not_a_checkout`, `fetch_failed`
+or `git_failed`). `POST` requires the header `X-VOZ-Action: update` (otherwise
+403 `update_forbidden`) and fast-forwards the checkout to `origin/main`; it
+answers `updated`, or `blocked` with `merge_failed` and leaves the checkout
+untouched. Git never prompts for credentials. The new code runs after V is
+closed and opened again. The answers never contain host paths.
 
 ### Desktop icon (`/api/desktop-shortcut`)
 
