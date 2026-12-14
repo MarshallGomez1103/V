@@ -45,6 +45,19 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => undefined
 }
 
+// El Popover de Carbon (detrás de cada OverflowMenu e IconButton) lee dos propiedades
+// --cds-popover-* con getComputedStyle en cada render. jsdom las busca subiendo por todos
+// los ancestros y tarda segundos por llamada en la app completa; en las pruebas no hay hoja
+// de estilos que las defina, así que la respuesta siempre es '' y se da directamente.
+const computedStyle = window.getComputedStyle.bind(window)
+window.getComputedStyle = (element: Element, pseudoElement?: string | null): CSSStyleDeclaration => {
+  const style = computedStyle(element, pseudoElement)
+  const getPropertyValue = style.getPropertyValue.bind(style)
+  style.getPropertyValue = (property: string): string =>
+    property.startsWith('--cds-popover-') ? '' : getPropertyValue(property)
+  return style
+}
+
 // Los flujos de la app cargan varias peticiones simuladas en cadena: 1 s (el valor por
 // defecto) se queda corto en máquinas o runners lentos.
 configure({ asyncUtilTimeout: 4000 })
