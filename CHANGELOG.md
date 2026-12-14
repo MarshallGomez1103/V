@@ -19,6 +19,9 @@ former product name VOZ where they describe it.
   them for good after a confirmation. Routes under `/api/library/trash`;
   migration `0014_recording_trash` adds the table. Deleting a loose recording
   from its row now goes through the trash instead of deleting it at once.
+- Retry from a finished transcription queue: «Reintentar N audios» opens the
+  start panel for the recordings that failed or were cancelled, and each such
+  row has its own «Reintentar», so another engine can be picked.
 - Export several transcripts at once: tick recordings in a folder and choose
   «Exportar», and every finished transcript downloads in one ZIP with the same
   format and options (`GET /api/transcripts/export.zip`).

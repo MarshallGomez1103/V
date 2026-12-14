@@ -317,6 +317,44 @@ describe('ProjectQueue', () => {
     expect(document.querySelector('.cds--progress-bar--finished')).toBeNull()
   })
 
+  it('una cola terminada ofrece reintentar solo los que fallaron, con el motor que se elija', async () => {
+    const fetchMock = stubFetch((url, method, body) => {
+      if (url === QUEUE_URL && method === 'GET') {
+        return json({ queue: finishedView() })
+      }
+      return url === QUEUE_URL && method === 'POST' && body ? json(queueView(), 201) : undefined
+    })
+    renderQueue({ startOpen: false })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar 1 audio' }))
+    expect(screen.getByText('Transcribir otra vez 1 audio')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose local' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+
+    expect(await screen.findByText(/3 de 10 terminados/)).toBeDefined()
+    const [, init] = callsTo(fetchMock, 'POST', QUEUE_URL)[0] ?? []
+    expect(JSON.parse(init?.body as string)).toMatchObject({ option_id: 'opaque-fw', media_asset_ids: ['m3'] })
+  })
+
+  it('un ítem con error se reintenta solo, y «Cancelar» cierra el panel sin crear nada', async () => {
+    const fetchMock = stubFetch((url, method) => (url === QUEUE_URL && method === 'GET' ? json({ queue: finishedView() }) : undefined))
+    renderQueue({ startOpen: false })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar clase-4.wav' }))
+    expect(screen.getByText('Transcribir otra vez 1 audio')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByText('Transcribir otra vez 1 audio')).toBeNull()
+    expect(callsTo(fetchMock, 'POST', QUEUE_URL)).toHaveLength(0)
+  })
+
+  it('mientras la cola corre no ofrece reintentar', async () => {
+    stubFetch((url) => (url === QUEUE_URL ? json({ queue: queueView() }) : undefined))
+    renderQueue()
+
+    await screen.findByText(/3 de 10 terminados/)
+    expect(screen.queryByRole('button', { name: /^Reintentar/ })).toBeNull()
+  })
+
   it('la barra de una cola terminada sin errores se marca como terminada', async () => {
     const clean = queueView({
       state: 'finished',
