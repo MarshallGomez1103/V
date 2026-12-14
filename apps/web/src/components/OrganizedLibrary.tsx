@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { Breadcrumb, BreadcrumbItem, Button, FileUploaderDropContainer, Modal, OverflowMenu, OverflowMenuItem, ProgressBar, Select, SelectItem, TextInput } from '@carbon/react'
-import { Add, Download } from '@carbon/icons-react'
+import { Add, Download, TrashCan } from '@carbon/icons-react'
 
-import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, moveLibraryFolder, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedRecording, type OrganizedSnapshot } from '../api/organizedLibrary'
+import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, moveLibraryFolder, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedSnapshot } from '../api/organizedLibrary'
 import { describeUploadError, uploadMedia, UploadError } from '../api/media'
-import { deleteProject, type LibraryItem } from '../api/library'
+import type { LibraryItem } from '../api/library'
 import { MAX_BUNDLE_TRANSCRIPTS } from '../api/exportDocument'
 import { ProjectError } from '../api/projects'
+import { restoreRecordings, trashRecordings, TrashError } from '../api/recordingTrash'
 import type { LibraryState } from '../hooks/useLibrary'
 import { translateCode, useI18n } from '../i18n/i18n'
 import { canHoldSubfolder, childrenOf, moveTargets, pathName, pathOf } from '../lib/folderTree'
@@ -37,6 +38,7 @@ const OLDER = 'p:'
 const TOP = 'top'
 // Errors of the project API (deleting a loose recording) are kept with this prefix: they have their own messages.
 const PROJECT_ERROR = 'project:'
+const TRASH_ERROR = 'trash:'
 
 interface Props {
   active?: boolean
@@ -66,7 +68,6 @@ type Dialog =
   | { kind: 'rename'; folder: LibraryFolder }
   | { kind: 'delete'; folder: LibraryFolder }
   | { kind: 'merge'; from: { folderId: string | null; projectId: string; name: string } }
-  | { kind: 'deleteRecording'; recording: OrganizedRecording }
 
 type UploadRow = { folderId: string; name: string; status: 'uploading' | 'done' | 'failed' | 'unconfirmed'; fraction: number; detail?: string }
 
@@ -92,6 +93,8 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   // Recordings the next queue of this project will transcribe; null while its start panel is closed.
   const [queueScope, setQueueScope] = useState<{ ids: string[]; title: string } | null>(null)
   const [exportIds, setExportIds] = useState<string[] | null>(null)
+  // Recordings the last «move to the trash» took out of the list; «Deshacer» puts them back.
+  const [trashed, setTrashed] = useState<{ ids: string[]; message: string } | null>(null)
   const [dropFolder, setDropFolder] = useState<string | null>(null)
   const [addingFolder, setAddingFolder] = useState(initialFolderId)
   const [dragging, setDragging] = useState(false)
@@ -151,7 +154,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       done()
       await reload()
     } catch (caught) {
-      setError(caught instanceof OrganizedLibraryError ? caught.code : caught instanceof ProjectError ? PROJECT_ERROR + caught.code : 'generic')
+      setError(caught instanceof OrganizedLibraryError ? caught.code : caught instanceof ProjectError ? PROJECT_ERROR + caught.code : caught instanceof TrashError ? TRASH_ERROR + caught.code : 'generic')
     } finally { busyRef.current = false; setBusy(false) }
   }
   const importFiles = async (files: File[], folder: LibraryFolder) => {
@@ -222,7 +225,9 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const retryAll = () => { void reload(); onReloadProjects?.() }
   const describeError = (code: string) => code.startsWith(PROJECT_ERROR)
     ? translateCode('err.project.', code.slice(PROJECT_ERROR.length), 'organized.error.generic')
-    : translateCode('organized.error.', code, 'organized.error.generic')
+    : code.startsWith(TRASH_ERROR)
+      ? translateCode('trash.error.', code.slice(TRASH_ERROR.length), 'organized.error.generic')
+      : translateCode('organized.error.', code, 'organized.error.generic')
   const errorNotice = (retry: boolean) => error
     ? <Notice kind="error" title={t('organized.error')} subtitle={describeError(error)} {...(retry ? { action: { label: t('common.retry'), onClick: retryAll } } : {})} />
     : retry && projectsFailed !== undefined
@@ -265,14 +270,6 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       const { folder } = current
       const leaving = folder.id === folderId
       void perform(() => deleteLibraryFolder(folder.id), () => { setDialog(null); if (leaving) changeFolder(folder.parent_id); onReloadProjects?.() })
-    } else if (current.kind === 'deleteRecording') {
-      // The recording is the only one of its project, so the project goes with it (same guarded delete as Home had).
-      const { recording } = current
-      void perform(() => deleteProject(recording.project_id), () => {
-        setDialog(null)
-        setSelected((ids) => ids.filter((value) => value !== recording.media_asset_id))
-        onReloadProjects?.()
-      })
     } else if (!invalidName && current.kind === 'create' && current.moveIds) {
       // "Nuevo proyecto…" from the Move menu: create the project and move the ticked audios in one action.
       const { moveIds } = current
@@ -290,6 +287,26 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   // Existing recordings are assigned by id (never copied); the dialog stays open if the assignment fails.
   const addExisting = (ids: string[], target: LibraryFolder) => {
     void perform(() => assignLibraryFolder(ids, target.id), () => { setAdding(false); setMoved(tn('organized.added', ids.length, { name: target.name })) })
+  }
+  // The trash keeps files, transcripts and folder: nothing is lost until it is emptied, so no confirmation here.
+  const moveToTrash = (ids: string[]) => {
+    void perform(() => trashRecordings(ids), () => {
+      setSelected((current) => current.filter((value) => !ids.includes(value)))
+      setDestination('')
+      const message = tn('trash.moved', ids.length)
+      setTrashed({ ids, message })
+      setMoved(message)
+      onReloadProjects?.()
+    })
+  }
+  const undoTrash = () => {
+    if (trashed === null) return
+    const { ids } = trashed
+    void perform(() => restoreRecordings(ids), () => {
+      setTrashed(null)
+      setMoved(tn('trash.restored', ids.length))
+      onReloadProjects?.()
+    })
   }
   const moveChosen = () => {
     const target = destination === 'root' ? null : destination
@@ -349,12 +366,10 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const transcribeOne = onTranscribe
     ? (row: RecordingRow) => { onTranscribe(importedFromRecording(row, { id: row.project_id, name: row.project_name })) }
     : undefined
-  // A loose recording that is the only one of its project can be deleted from the list (its project goes with it).
-  const rowActions = (row: RecordingRow): RowAction[] => {
-    const recording = visible.find((item) => item.media_asset_id === row.media_asset_id)
-    if (!recording || recording.folder_id !== null || folderProjects.has(recording.project_id) || recordingsOf(recording.project_id).length !== 1) return []
-    return [{ id: 'delete', label: t('rec.delete'), danger: true, onClick: () => { openDialog({ kind: 'deleteRecording', recording }) } }]
-  }
+  // Any recording can go to the trash; deleting for good happens only from the trash.
+  const rowActions = (row: RecordingRow): RowAction[] => [
+    { id: 'trash', label: t('trash.move.row'), danger: true, onClick: () => { moveToTrash([row.media_asset_id]) } },
+  ]
   const doneCount = (rows: readonly RecordingRow[]) => rows.filter((item) => item.latest_job?.state === 'COMPLETED').length
   const pending = visible.filter(needsTranscription)
 
@@ -385,6 +400,9 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
           {tn('organized.export.selected', exportable.length)}
         </Button>
       ) : null}
+      <Button size="md" kind="danger--tertiary" renderIcon={TrashCan} disabled={busy || uploading} onClick={() => { moveToTrash(chosen) }}>
+        {tn('trash.move', chosen.length)}
+      </Button>
       <Button size="md" kind="ghost" onClick={() => { setSelected([]); setDestination('') }}>{t('organized.clear')}</Button>
     </div>
   ) : null
@@ -406,7 +424,12 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const status = (
     <>
       {dialogOpen ? null : errorNotice(true)}
-      {moved ? <p role="status" tabIndex={-1} ref={movedRef} className="voz-organized__status">{moved}</p> : null}
+      {moved ? (
+        <div className="voz-organized__status-row">
+          <p role="status" tabIndex={-1} ref={movedRef} className="voz-organized__status">{moved}</p>
+          {trashed !== null && trashed.message === moved ? <Button size="sm" kind="ghost" disabled={busy} onClick={undoTrash}>{t('trash.undo')}</Button> : null}
+        </div>
+      ) : null}
     </>
   )
 
@@ -420,7 +443,12 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
         <div className="voz-organized">
           {status}
           <Panel titleId={id + '-projects'} title={t('organized.title')} description={t('organized.description')}
-            actions={<Button size="md" kind="secondary" disabled={uploading} renderIcon={Add} onClick={() => { openDialog({ kind: 'create' }) }}>{t('organized.new')}</Button>}>
+            actions={
+              <>
+                <Button size="md" kind="ghost" renderIcon={TrashCan} href="#/papelera">{t('trash.open')}</Button>
+                <Button size="md" kind="secondary" disabled={uploading} renderIcon={Add} onClick={() => { openDialog({ kind: 'create' }) }}>{t('organized.new')}</Button>
+              </>
+            }>
             {snapshot.folders.length > 0 || otherProjects.length > 0 ? (
               <div className="voz-organized__folders">
                 {childrenOf(snapshot.folders, null).map((folder) => {
@@ -550,10 +578,10 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       ) : null}
 
       {dialog ? (
-        <Modal open size="sm" danger={dialog.kind === 'delete' || dialog.kind === 'deleteRecording'} closeButtonLabel={t('common.close')}
-          modalHeading={dialog.kind === 'delete' ? t('organized.delete.title', { name: dialog.folder.name }) : dialog.kind === 'deleteRecording' ? t('rec.delete.title', { name: dialog.recording.filename }) : dialog.kind === 'merge' ? t('organized.merge.title', { name: dialog.from.name }) : dialog.kind === 'moveFolder' ? t('organized.folder.move.title', { name: dialog.folder.name }) : t(dialog.kind === 'create' ? (dialog.parentId ? 'organized.subfolder.new' : 'organized.new') : 'organized.rename')}
-          primaryButtonText={t(dialog.kind === 'delete' ? 'organized.delete.confirm' : dialog.kind === 'deleteRecording' ? 'rec.delete' : dialog.kind === 'merge' ? 'organized.merge.confirm' : dialog.kind === 'moveFolder' ? 'organized.folder.move.confirm' : dialog.kind === 'create' ? 'organized.create' : 'lib.rename.save')}
-          secondaryButtonText={t('common.cancel')} primaryButtonDisabled={busy || (dialog.kind === 'merge' || dialog.kind === 'moveFolder' ? mergeTarget === '' : dialog.kind === 'delete' ? hasSubfolders(dialog.folder) : dialog.kind !== 'deleteRecording' && invalidName)}
+        <Modal open size="sm" danger={dialog.kind === 'delete'} closeButtonLabel={t('common.close')}
+          modalHeading={dialog.kind === 'delete' ? t('organized.delete.title', { name: dialog.folder.name }) : dialog.kind === 'merge' ? t('organized.merge.title', { name: dialog.from.name }) : dialog.kind === 'moveFolder' ? t('organized.folder.move.title', { name: dialog.folder.name }) : t(dialog.kind === 'create' ? (dialog.parentId ? 'organized.subfolder.new' : 'organized.new') : 'organized.rename')}
+          primaryButtonText={t(dialog.kind === 'delete' ? 'organized.delete.confirm' : dialog.kind === 'merge' ? 'organized.merge.confirm' : dialog.kind === 'moveFolder' ? 'organized.folder.move.confirm' : dialog.kind === 'create' ? 'organized.create' : 'lib.rename.save')}
+          secondaryButtonText={t('common.cancel')} primaryButtonDisabled={busy || (dialog.kind === 'merge' || dialog.kind === 'moveFolder' ? mergeTarget === '' : dialog.kind === 'delete' ? hasSubfolders(dialog.folder) : invalidName)}
           onRequestClose={() => { if (!busyRef.current) { setDialog(null); setError(null) } }}
           onRequestSubmit={() => { submit(dialog) }}>
           {dialog.kind === 'merge' ? <>
@@ -572,7 +600,6 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
                 {moveTargets(snapshot?.folders ?? [], dialog.folder.id).map((item) => <SelectItem key={item.id} value={item.id} text={pathName(snapshot?.folders ?? [], item.id)} />)}
               </Select>}
           </> : dialog.kind === 'delete' ? <p>{t(hasSubfolders(dialog.folder) ? 'organized.delete.blocked' : 'organized.delete.body')}</p>
-            : dialog.kind === 'deleteRecording' ? <p>{t('rec.delete.body')}</p>
               : <TextInput id={id + '-name'} labelText={t('lib.rename.label')} value={name} maxLength={200} data-modal-primary-focus onChange={(event) => { setName(event.target.value) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (!invalidName) submit(dialog) } }} />}
           {errorNotice(false)}
         </Modal>

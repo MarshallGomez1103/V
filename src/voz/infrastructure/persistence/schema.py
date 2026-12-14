@@ -395,6 +395,7 @@ __all__ = [
     "metadata",
     "project_glossaries",
     "projects",
+    "recording_trash",
     "segments",
     "speaker_turns",
     "speakers",
@@ -443,4 +444,18 @@ library_folder_assignments = Table(
         nullable=False,
         index=True,
     ),
+)
+
+# A recording in the trash is hidden from the library until it is restored or
+# erased for good (migration 0014). Erasing the recording removes its row.
+recording_trash = Table(
+    "recording_trash",
+    metadata,
+    Column(
+        "media_asset_id",
+        String(36),
+        ForeignKey("media_assets.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("trashed_at", String(40), nullable=False),
 )

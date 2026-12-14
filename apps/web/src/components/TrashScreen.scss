@@ -1,0 +1,17 @@
+@use '../styles/carbon' as *;
+
+.voz-trash {
+  display: grid;
+  gap: $spacing-05;
+}
+
+.voz-trash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-03;
+}
+
+.voz-trash__empty {
+  padding-block: $spacing-07;
+}

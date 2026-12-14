@@ -234,6 +234,44 @@ class FileSystemMediaStorage:
         finally:
             directory.close()
 
+    def delete_media_files(self, project_id: UUID, media_asset_id: UUID) -> None:
+        """Remove one recording's original and derivatives; idempotent.
+
+        Only entries named after the recording's UUID inside the project's
+        ``originals`` and ``derivatives`` directories are touched; links are
+        never followed. Waveform caches are keyed by content and simply expire.
+        """
+        require_uuid(project_id, field="project_id")
+        require_uuid(media_asset_id, field="media_asset_id")
+        prefix = f"{media_asset_id}."
+        for kind in ("originals", "derivatives"):
+            try:
+                directory = open_directory_chain(
+                    self._storage_root,
+                    ("projects", str(project_id), kind),
+                    create=False,
+                )
+            except FileNotFoundError:
+                continue
+            except OSError as error:
+                raise MediaStorageError(
+                    MediaStorageErrorCode.IO_ERROR,
+                    "The recording files could not be deleted.",
+                ) from error
+            try:
+                for name in directory.listdir():
+                    if name.startswith(prefix):
+                        with suppress(FileNotFoundError):
+                            directory.unlink(name)
+                directory.fsync()
+            except OSError as error:
+                raise MediaStorageError(
+                    MediaStorageErrorCode.IO_ERROR,
+                    "The recording files could not be deleted.",
+                ) from error
+            finally:
+                directory.close()
+
     def delete_project_files(self, project_id: UUID) -> None:
         """Remove every original and derivative of a project; idempotent.
 

@@ -11,6 +11,7 @@ import { speak } from './messages/speak'
 import { speakHistory } from './messages/speakHistory'
 import { transcribe } from './messages/transcribe'
 import { project } from './messages/project'
+import { trash } from './messages/trash'
 import { trim } from './messages/trim'
 import { verification } from './messages/verification'
 import { workspace } from './messages/workspace'
@@ -28,6 +29,7 @@ export const MESSAGES = {
   ...workspace,
   ...library,
   ...organizedLibrary,
+  ...trash,
   ...models,
   ...addModel,
   ...endpoints,
