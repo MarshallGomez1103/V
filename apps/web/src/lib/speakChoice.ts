@@ -45,7 +45,7 @@ export function roundSpeed(value: number): number {
 
 /**
  * Resuelve la elección contra las opciones actuales: modelo (el guardado, o el primero
- * listo), idioma (el guardado, o el de la interfaz si el modelo lo tiene), voz del idioma
+ * listo que hable el idioma de la interfaz), idioma (el guardado, o el de la interfaz si el modelo lo tiene), voz del idioma
  * y velocidad dentro del rango. Es pura, así que un modelo borrado cae solo en otro.
  */
 export function resolveChoice(
@@ -55,9 +55,16 @@ export function resolveChoice(
 ): SpeakChoice {
   const local = (item: SynthesisModel) =>
     !options.providers.some((provider) => provider.provider_id === item.provider_id && provider.locality === 'cloud')
+  const ready = (item: SynthesisModel) => local(item) && item.runtime_ready
+  const speaks = (item: SynthesisModel) =>
+    item.languages.some((code) => baseLanguage(code) === interfaceLanguage)
+  // Sin elección guardada: primero una voz hecha solo para el idioma de la interfaz
+  // (un multilingüe suele sonar peor fuera del inglés), luego una que lo hable.
   const model =
     options.models.find((item) => modelKey(item) === preference.model) ??
-    options.models.find((item) => local(item) && item.runtime_ready) ??
+    options.models.find((item) => ready(item) && speaks(item) && item.languages.length === 1) ??
+    options.models.find((item) => ready(item) && speaks(item)) ??
+    options.models.find(ready) ??
     options.models.find(local) ??
     options.models.find((item) => item.runtime_ready) ??
     options.models[0]
