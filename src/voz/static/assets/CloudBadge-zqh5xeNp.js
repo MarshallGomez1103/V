@@ -1,0 +1,1 @@
+import{St as e}from"./i18n-Bf3_sL2N.js";import{n as t}from"./Hint-C8l7RyF8.js";import{r as n}from"./Tag-Bng4ey2M.js";var r=e();function i({plain:e=!1}){return(0,r.jsx)(n,{type:`magenta`,size:`sm`,children:(0,r.jsx)(t,{definition:`term.cloud.def`,plain:e,children:`CLOUD`})})}export{i as t};
