@@ -112,7 +112,9 @@ def test_windows_launcher_keeps_quoted_paths_and_arguments() -> None:
 def test_windows_launcher_exits_on_the_line_that_runs_v() -> None:
     # An update from the app may rewrite this file while cmd is still reading it.
     launcher = (ROOT / "Start-V-Windows.bat").read_text()
-    assert "uv run --extra asr-local --extra diarization voz %* && exit /b 0" in launcher
+    assert (
+        "uv run --extra asr-local --extra diarization voz %* && exit /b 0" in launcher
+    )
 
 
 def test_windows_launcher_reports_failures_and_can_skip_the_pause() -> None:
