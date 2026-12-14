@@ -1471,6 +1471,31 @@ def test_nemo_transducer_import_is_cpu_only_and_persists_after_restart(
     )
 
 
+def test_imported_sherpa_speech_models_are_offered_for_live_transcription(
+    tmp_path: Path,
+) -> None:
+    files, store, _validator, importer = stores(tmp_path)
+    source = whisper_folder(tmp_path / "source")
+    (source / "joiner.int8.onnx").write_bytes(b"synthetic")
+    descriptor = importer.execute(
+        importer.prepare(
+            request(source, engine="sherpa-onnx-asr", family="nemo_transducer")
+        ).id,
+        confirm=True,
+    )
+    [model] = store.live_models()
+    assert (model.model_id, model.display_name, model.family) == (
+        descriptor.model_id,
+        descriptor.display_name,
+        "nemo_transducer",
+    )
+    installed = files.resolve_path(descriptor)
+    assert set(model.files) == {"encoder", "decoder", "joiner", "tokens"}
+    assert all(path.parent == installed for path in model.files.values())
+    (installed / "joiner.int8.onnx").unlink()
+    assert store.live_models() == ()
+
+
 @pytest.mark.parametrize("missing_joiner", [False, True])
 def test_auto_nemo_archive_validates_four_weights_before_registration(
     tmp_path: Path, missing_joiner: bool
