@@ -101,7 +101,7 @@ describe('getProjectQueue', () => {
 
     await expect(getProjectQueue('p1')).rejects.toMatchObject({
       code: 'project_not_found',
-      message: 'El proyecto ya no existe.',
+      message: 'La carpeta ya no existe.',
     })
   })
 })

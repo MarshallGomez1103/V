@@ -135,11 +135,11 @@ describe('ProjectQueue', () => {
     renderQueue()
 
     expect(
-      await screen.findByText('3 de 10 terminadas · 1 con error · 2 omitidas (1 ya transcrita, 1 sin duración)'),
+      await screen.findByText('3 de 10 terminados · 1 con error · 2 omitidos (1 ya transcrito, 1 sin duración)'),
     ).toBeDefined()
     expect(screen.getByRole('progressbar', { name: 'Progreso de la cola' }).getAttribute('aria-valuenow')).toBe('46')
 
-    const table = screen.getByRole('table', { name: 'Grabaciones de la cola' })
+    const table = screen.getByRole('table', { name: 'Audios de la cola' })
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(10)
     expect(within(rows[0] as HTMLElement).getByText('clase-1.wav')).toBeDefined()
@@ -149,7 +149,7 @@ describe('ProjectQueue', () => {
     expect(within(rows[5] as HTMLElement).getByText('En cola, esperando turno')).toBeDefined()
     // Las omitidas se nombran con su motivo.
     expect(screen.getByText('vieja.wav')).toBeDefined()
-    expect(screen.getByText('Ya transcrita')).toBeDefined()
+    expect(screen.getByText('Ya transcrito')).toBeDefined()
     expect(screen.getByText('Sin duración conocida')).toBeDefined()
   })
 
@@ -178,7 +178,7 @@ describe('ProjectQueue', () => {
     expect(callsTo(fetchMock, 'GET', QUEUE_URL)).toHaveLength(2)
     await tick(1000)
     expect(callsTo(fetchMock, 'GET', QUEUE_URL)).toHaveLength(3)
-    expect(screen.getByText(/9 de 10 terminadas/)).toBeDefined()
+    expect(screen.getByText(/9 de 10 terminados/)).toBeDefined()
     expect(onChanged).toHaveBeenCalledTimes(1)
 
     await tick(5000)
@@ -228,7 +228,7 @@ describe('ProjectQueue', () => {
 
     expect(
       await screen.findByText(
-        '3 de 10 terminadas · 1 con error · 6 canceladas · 2 omitidas (1 ya transcrita, 1 sin duración)',
+        '3 de 10 terminados · 1 con error · 6 cancelados · 2 omitidos (1 ya transcrito, 1 sin duración)',
       ),
     ).toBeDefined()
     expect(callsTo(fetchMock, 'POST', '/api/transcription-queues/q1/cancel')).toHaveLength(1)
@@ -251,7 +251,7 @@ describe('ProjectQueue', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cancelar cola' }))
 
-    expect(await screen.findByText(/9 de 10 terminadas/)).toBeDefined()
+    expect(await screen.findByText(/9 de 10 terminados/)).toBeDefined()
     expect(callsTo(fetchMock, 'GET', QUEUE_URL)).toHaveLength(2)
     // Ya terminada: el aviso de cancelación no se queda pegado.
     expect(screen.queryByText('La cola ya terminó y no se puede cancelar.')).toBeNull()
@@ -284,7 +284,7 @@ describe('ProjectQueue', () => {
     stubFetch((url) => (url === QUEUE_URL ? json({ queue: finishedView() }) : undefined))
     renderQueue()
 
-    await screen.findByText(/9 de 10 terminadas/)
+    await screen.findByText(/9 de 10 terminados/)
     expect(document.querySelector('.cds--progress-bar--error')).not.toBeNull()
     expect(document.querySelector('.cds--progress-bar--finished')).toBeNull()
   })
@@ -300,7 +300,7 @@ describe('ProjectQueue', () => {
     stubFetch((url) => (url === QUEUE_URL ? json({ queue: clean }) : undefined))
     renderQueue()
 
-    await screen.findByText(/2 de 2 terminadas/)
+    await screen.findByText(/2 de 2 terminados/)
     expect(document.querySelector('.cds--progress-bar--finished')).not.toBeNull()
     expect(document.querySelector('.cds--progress-bar--error')).toBeNull()
   })
@@ -342,11 +342,11 @@ describe('ProjectQueue', () => {
     renderQueue()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Choose local' }))
-    const start = screen.getByRole('button', { name: 'Transcribir proyecto' })
+    const start = screen.getByRole('button', { name: 'Empezar' })
     start.focus()
     fireEvent.click(start)
 
-    const summary = await screen.findByText(/3 de 10 terminadas/)
+    const summary = await screen.findByText(/3 de 10 terminados/)
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(summary)
     })
@@ -369,7 +369,7 @@ describe('ProjectQueue', () => {
 
     await vi.waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Cancelar cola' })).toBeNull()
-      expect(document.activeElement).toBe(screen.getByText(/3 de 10 terminadas/))
+      expect(document.activeElement).toBe(screen.getByText(/3 de 10 terminados/))
     })
   })
 
@@ -438,7 +438,7 @@ describe('ProjectQueue', () => {
       idle()
       renderQueue()
 
-      const start = await screen.findByRole('button', { name: 'Transcribir proyecto' })
+      const start = await screen.findByRole('button', { name: 'Empezar' })
       expect(start).toHaveProperty('disabled', true)
       expect(screen.getByText('Elige un motor para poder transcribir.')).toBeDefined()
     })
@@ -449,9 +449,9 @@ describe('ProjectQueue', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Choose local' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'Diarization control' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Transcribir proyecto' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
 
-      expect(await screen.findByText(/3 de 10 terminadas/)).toBeDefined()
+      expect(await screen.findByText(/3 de 10 terminados/)).toBeDefined()
       const [, init] = callsTo(fetchMock, 'POST', QUEUE_URL)[0] ?? []
       expect(JSON.parse(init?.body as string)).toEqual({
         option_id: 'opaque-fw',
@@ -459,7 +459,33 @@ describe('ProjectQueue', () => {
         diarization: { enabled: true, speakers: {} },
       })
       // Mientras corre no se ofrece iniciar otra.
-      expect(screen.queryByRole('button', { name: 'Transcribir proyecto' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull()
+    })
+
+    it('con audios elegidos solo pide esos y ofrece cancelar sin crear nada', async () => {
+      const fetchMock = idle()
+      const onCloseStart = vi.fn()
+      renderQueue({ mediaAssetIds: ['m2', 'm5'], onCloseStart })
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }))
+      expect(onCloseStart).toHaveBeenCalledOnce()
+      expect(callsTo(fetchMock, 'POST', QUEUE_URL)).toHaveLength(0)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Choose local' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+      expect(await screen.findByText(/3 de 10 terminados/)).toBeDefined()
+      const [, init] = callsTo(fetchMock, 'POST', QUEUE_URL)[0] ?? []
+      expect(JSON.parse(init?.body as string)).toMatchObject({ option_id: 'opaque-fw', media_asset_ids: ['m2', 'm5'] })
+    })
+
+    it('cerrada al empezar no muestra el formulario de inicio', async () => {
+      const fetchMock = idle()
+      renderQueue({ startOpen: false })
+      await vi.waitFor(() => {
+        expect(callsTo(fetchMock, 'GET', QUEUE_URL).length).toBeGreaterThan(0)
+      })
+      expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Choose local' })).toBeNull()
     })
 
     it('con hablantes activados espera al modelo antes de iniciar', async () => {
@@ -470,7 +496,7 @@ describe('ProjectQueue', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Choose local' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'Diarization control' }))
 
-      expect(screen.getByRole('button', { name: 'Transcribir proyecto' })).toHaveProperty('disabled', true)
+      expect(screen.getByRole('button', { name: 'Empezar' })).toHaveProperty('disabled', true)
       expect(screen.getByText(/Transcribir se activa cuando el modelo de hablantes/)).toBeDefined()
     })
 
@@ -487,16 +513,16 @@ describe('ProjectQueue', () => {
       renderQueue()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Choose local' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Transcribir proyecto' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
 
       expect(await screen.findByText('No se pudo iniciar la cola')).toBeDefined()
-      expect(screen.getByText('Ninguna grabación se puede transcribir ahora: todas se omitieron.')).toBeDefined()
+      expect(screen.getByText('Ningún audio se puede transcribir ahora: todos se omitieron.')).toBeDefined()
       expect(screen.getByText('vieja.wav')).toBeDefined()
-      expect(screen.getByText('Ya transcrita')).toBeDefined()
+      expect(screen.getByText('Ya transcrito')).toBeDefined()
       expect(screen.getByText('rota.wav')).toBeDefined()
       expect(screen.getByText('Sin duración conocida')).toBeDefined()
       // La pantalla sigue lista para otro intento.
-      expect(screen.getByRole('button', { name: 'Transcribir proyecto' })).toHaveProperty('disabled', false)
+      expect(screen.getByRole('button', { name: 'Empezar' })).toHaveProperty('disabled', false)
     })
 
     it('traduce el rechazo de la nube del servidor, sin mostrar su código', async () => {
@@ -508,7 +534,7 @@ describe('ProjectQueue', () => {
       renderQueue()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Choose local' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Transcribir proyecto' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
 
       expect(await screen.findByText(/La cola solo admite motores locales\. Elige una opción/)).toBeDefined()
       expect(screen.queryByText(/transcription_queue_cloud_unsupported/)).toBeNull()
@@ -529,9 +555,9 @@ describe('ProjectQueue', () => {
     renderQueue()
 
     expect(await screen.findByText('No se pudo consultar la cola')).toBeDefined()
-    expect(screen.getByText('El proyecto ya no existe.')).toBeDefined()
+    expect(screen.getByText('La carpeta ya no existe.')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: /reintentar/i }))
-    expect(await screen.findByRole('button', { name: 'Transcribir proyecto' })).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeDefined()
   })
 
   it('si la consulta inicial falla por red, no muestra un código genérico', async () => {

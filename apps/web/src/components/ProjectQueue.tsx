@@ -43,6 +43,14 @@ export interface ProjectQueueProps {
   onOpenJob: (jobId: string) => void
   /** Se llama una vez cuando la cola pasa de en curso a terminada (p. ej. para recargar la tabla). */
   onChanged?: () => void
+  /** Solo estas grabaciones (las de un proyecto de la biblioteca o las marcadas); sin ellas, todas las del proyecto. */
+  mediaAssetIds?: readonly string[]
+  /** Muestra el panel para iniciar una cola (por defecto, siempre que no haya una en curso). */
+  startOpen?: boolean
+  /** Con él, el panel de inicio ofrece «Cancelar» y avisa al cerrarse. */
+  onCloseStart?: () => void
+  /** Título del panel de inicio (p. ej. cuántas grabaciones se transcribirán). */
+  startTitle?: string
 }
 
 type Load =
@@ -118,6 +126,9 @@ function SkippedList({ skipped }: { skipped: SkippedRecording[] }) {
 
 interface QueueStartProps {
   projectId: string
+  mediaAssetIds?: readonly string[] | undefined
+  title?: string | undefined
+  onClose?: (() => void) | undefined
   modelsVersion: number
   onStarted: (queue: QueueView) => void
   /** Ya hay otra cola activa: el padre la vuelve a consultar. */
@@ -125,7 +136,7 @@ interface QueueStartProps {
 }
 
 /** Motor local y hablantes para «Transcribir proyecto». */
-function QueueStart({ projectId, modelsVersion, onStarted, onConflict }: QueueStartProps) {
+function QueueStart({ projectId, mediaAssetIds, title, onClose, modelsVersion, onStarted, onConflict }: QueueStartProps) {
   const { t } = useI18n()
   const [optionId, setOptionId] = useState<string | null>(null)
   const [diarization, setDiarization] = useState<DiarizationRequest>({ enabled: false, speakers: {} })
@@ -150,7 +161,14 @@ function QueueStart({ projectId, modelsVersion, onStarted, onConflict }: QueueSt
     setStarting(true)
     setError(null)
     try {
-      onStarted(await startQueue(projectId, { option_id: optionId, language: null, diarization }))
+      onStarted(
+        await startQueue(projectId, {
+          option_id: optionId,
+          language: null,
+          diarization,
+          ...(mediaAssetIds ? { media_asset_ids: [...mediaAssetIds] } : {}),
+        }),
+      )
     } catch (failure: unknown) {
       setError(failure instanceof QueueError ? failure : new QueueError('network', t('err.network')))
       if (failure instanceof QueueError && failure.code === 'transcription_queue_active') {
@@ -164,7 +182,7 @@ function QueueStart({ projectId, modelsVersion, onStarted, onConflict }: QueueSt
   return (
     <Panel
       titleId="project-queue-start-title"
-      title={t('queue.start.title')}
+      title={title ?? t('queue.start.title')}
       description={t('queue.start.desc')}
       className="voz-queue"
     >
@@ -197,6 +215,11 @@ function QueueStart({ projectId, modelsVersion, onStarted, onConflict }: QueueSt
         >
           {starting ? t('queue.starting') : t('queue.start')}
         </Button>
+        {onClose ? (
+          <Button kind="ghost" size="lg" disabled={starting} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+        ) : null}
         {whyNot ? (
           <p className="voz-field-note" role="status">
             {whyNot}
@@ -335,7 +358,16 @@ function QueuePanel({
 }
 
 /** Cola «Transcribir proyecto»: iniciarla, seguirla ítem por ítem y cancelarla. */
-export function ProjectQueue({ projectId, modelsVersion, onOpenJob, onChanged }: ProjectQueueProps) {
+export function ProjectQueue({
+  projectId,
+  modelsVersion,
+  onOpenJob,
+  onChanged,
+  mediaAssetIds,
+  startOpen = true,
+  onCloseStart,
+  startTitle,
+}: ProjectQueueProps) {
   const { t } = useI18n()
   const [load, setLoad] = useState<Load>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -505,13 +537,17 @@ export function ProjectQueue({ projectId, modelsVersion, onOpenJob, onChanged }:
           onOpenJob={onOpenJob}
         />
       ) : null}
-      {running ? null : (
+      {running || !startOpen ? null : (
         <QueueStart
           projectId={projectId}
+          mediaAssetIds={mediaAssetIds}
+          title={startTitle}
+          onClose={onCloseStart}
           modelsVersion={modelsVersion}
           onStarted={(started) => {
             keepFocus.current = true
             apply(started)
+            onCloseStart?.()
           }}
           onConflict={() => void refresh()}
         />

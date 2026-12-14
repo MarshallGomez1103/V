@@ -19,10 +19,14 @@ former product name VOZ where they describe it.
 - Import several recordings at once into a project, with progress per file.
 - Name-based suggestions: V proposes groups of recordings with similar names
   and creates nothing until you accept one.
-- A Trim action on each recording row: choose the part to transcribe without
-  importing the file again. Start and end can be typed as mm:ss or h:mm:ss.
+- Transcribe on a recording row opens it ready to transcribe, where you can
+  choose the part to transcribe without importing the file again. Start and
+  end can be typed as mm:ss or h:mm:ss.
 - Drop files anywhere on a project screen or an open library project to
   import them.
+- `POST /api/projects/{project_id}/transcription-queue` accepts an optional
+  `media_asset_ids` list (1 to 1000 ids) to queue only those recordings, in the
+  order they were added.
 - The Move menu of loose recordings lists every project shown on Home, including
   older ones, and offers a New project option that creates it and moves the
   ticked recordings in one step. An older project becomes a library project
@@ -37,6 +41,20 @@ former product name VOZ where they describe it.
 - The home screen lists library projects as cards, older projects as cards and
   the recordings not placed in any project, instead of a single table.
 - Close server is refused while an upload is running.
+- Home, a project and an older project now share one layout: a header with the
+  project name and how many of its audios are transcribed, a Transcribe all
+  button, one table of audios (with Open, Transcribe and a More actions menu per
+  row) and the upload area at the end. Ticking audios inside a project
+  transcribes exactly those.
+- Loose audios get a Transcribe one audio button beside them, and an older
+  project that holds a single recording is listed as that loose recording,
+  which can be deleted from its row, instead of as a card of one.
+- Transcribing a single recording opens a screen titled with its name and a
+  breadcrumb back to Home.
+- The project screens say "audios" everywhere instead of mixing it with
+  "grabaciones".
+- The library calls its groups folders ("carpetas") instead of projects, in
+  both Spanish and English.
 
 ### Changed
 

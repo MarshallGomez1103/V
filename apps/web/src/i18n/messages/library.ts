@@ -7,10 +7,10 @@ export const library = {
   'nav.crumbs': ['Ruta de navegación', 'Breadcrumb'],
 
   // Home
-  'page.inicio.title': ['Proyectos', 'Projects'],
+  'page.inicio.title': ['Carpetas', 'Folders'],
   'page.inicio.description': [
-    'Organiza tus grabaciones y transcripciones en proyectos guardados en este equipo.',
-    'Organize recordings and transcripts in projects stored on this computer.',
+    'Organiza tus audios y transcripciones en carpetas guardadas en este equipo.',
+    'Organize recordings and transcripts in folders stored on this computer.',
   ],
   'lib.open.transcript': ['Abrir transcripción', 'Open transcript'],
   'lib.col.name': ['Nombre', 'Name'],
@@ -23,12 +23,12 @@ export const library = {
   'lib.rename.named': ['Renombrar {name}', 'Rename {name}'],
   'lib.delete': ['Eliminar', 'Delete'],
   'lib.delete.named': ['Eliminar {name}', 'Delete {name}'],
-  'lib.loading': ['Cargando los proyectos…', 'Loading the projects…'],
+  'lib.loading': ['Cargando las carpetas…', 'Loading the folders…'],
   'lib.error.title': [
-    'No se pudieron consultar los proyectos',
-    'Could not load the projects',
+    'No se pudieron consultar las carpetas',
+    'Could not load the folders',
   ],
-  'lib.rename.title': ['Renombrar proyecto', 'Rename project'],
+  'lib.rename.title': ['Renombrar carpeta', 'Rename folder'],
   'lib.rename.label': ['Nombre', 'Name'],
   'lib.rename.help': [
     'Solo cambia el nombre que ves en V y el de los archivos que exportes.',
@@ -41,8 +41,8 @@ export const library = {
   ],
   'lib.delete.title': ['Eliminar «{name}»', 'Delete “{name}”'],
   'lib.delete.body': [
-    'Se borran de V el proyecto, todas sus transcripciones con sus hablantes y las copias de los audios que V guardó para poder reproducirlos. Tus archivos originales, los que elegiste desde tu equipo, no se tocan. No se puede deshacer.',
-    'This removes the project, all its transcripts and speakers, and the copies of audio stored in V. Your original files, the ones you picked from your computer, are not touched. This cannot be undone.',
+    'Se borran de V la carpeta, todas sus transcripciones con sus hablantes y las copias de los audios que V guardó para poder reproducirlos. Tus archivos originales, los que elegiste desde tu equipo, no se tocan. No se puede deshacer.',
+    'This removes the folder, all its transcripts and speakers, and the copies of audio stored in V. Your original files, the ones you picked from your computer, are not touched. This cannot be undone.',
   ],
   'lib.delete.confirm': ['Eliminar para siempre', 'Delete permanently'],
   'lib.delete.error': ['No se pudo eliminar', 'Could not delete'],
@@ -63,12 +63,12 @@ export const library = {
 
   // Errores de proyecto
   'err.project.project_has_organized_recordings': [
-    'Antes de eliminarlo, saca sus audios de los proyectos y elimina los proyectos asociados.',
-    'Before deleting it, remove its recordings from projects and delete the associated projects.',
+    'Antes de eliminarlo, saca sus audios de las carpetas y elimina las carpetas asociadas.',
+    'Before deleting it, remove its recordings from folders and delete the associated folders.',
   ],
   'err.project.project_busy': [
-    'Hay una transcripción en curso en este proyecto. Cancélala o espera a que termine.',
-    'A transcription is running in this project. Cancel it or wait for it to finish.',
+    'Hay una transcripción en curso en esta carpeta. Cancélala o espera a que termine.',
+    'A transcription is running in this folder. Cancel it or wait for it to finish.',
   ],
   'err.project.http_404': [
     'Esta versión de V no admite esta acción todavía.',

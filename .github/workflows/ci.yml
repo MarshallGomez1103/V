@@ -100,6 +100,17 @@ jobs:
         run: npm run test -- --run
       - name: Build
         run: npm run build
+      # The bundle under src/voz/static is versioned and may lag the sources on
+      # purpose (AGENTS.md), so a stale bundle is reported, not failed.
+      - name: Report whether the versioned bundle matches the sources
+        run: |
+          changes="$(git status --porcelain -- ../../src/voz/static)"
+          if [ -n "$changes" ]; then
+            echo "::warning title=Bundle not rebuilt::src/voz/static differs from a fresh npm run build. Rebuild it if this change should ship in the packaged app."
+            printf '%s\n' "$changes" | head -n 40
+          else
+            echo "src/voz/static matches the sources."
+          fi
 
   package:
     name: Package / wheel + sdist

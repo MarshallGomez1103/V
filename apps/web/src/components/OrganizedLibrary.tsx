@@ -1,23 +1,28 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react'
-import { Breadcrumb, BreadcrumbItem, Button, Checkbox, FileUploaderDropContainer, Modal, ProgressBar, Select, SelectItem, Tag, TextInput } from '@carbon/react'
-import { Add, Cut, Draggable, Folder } from '@carbon/icons-react'
+import { Breadcrumb, BreadcrumbItem, Button, FileUploaderDropContainer, Modal, OverflowMenu, OverflowMenuItem, ProgressBar, Select, SelectItem, TextInput } from '@carbon/react'
+import { Add } from '@carbon/icons-react'
 
-import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedSnapshot } from '../api/organizedLibrary'
+import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedRecording, type OrganizedSnapshot } from '../api/organizedLibrary'
 import { describeUploadError, uploadMedia, UploadError } from '../api/media'
-import { PROCESSABLE_STATES, type JobState } from '../api/jobs'
+import { deleteProject, type LibraryItem } from '../api/library'
+import { ProjectError } from '../api/projects'
 import type { LibraryState } from '../hooks/useLibrary'
 import { translateCode, useI18n } from '../i18n/i18n'
 import { importedFromRecording } from '../lib/recordingImport'
-import { formatTrimTime, type TrimRange } from '../lib/trimRange'
+import type { TrimRange } from '../lib/trimRange'
 import { Busy } from './Busy'
+import { CollectionCard } from './CollectionCard'
 import type { ImportResult } from './NewProjectCard'
 import { Notice } from './Notice'
 import { Panel } from './Panel'
 import { ProjectCards } from './ProjectCards'
+import { RecordingTable } from './RecordingTable'
+import { needsTranscription, type RecordingRow, type RowAction } from './recordingRow'
 import './OrganizedLibrary.scss'
 
 const AddExistingDialog = lazy(() => import('./AddExistingDialog').then((m) => ({ default: m.AddExistingDialog })))
 const SuggestGroups = lazy(() => import('./SuggestGroups').then((m) => ({ default: m.SuggestGroups })))
+const ProjectQueue = lazy(() => import('./ProjectQueue').then((m) => ({ default: m.ProjectQueue })))
 
 // Custom drag payload: the ids of the recordings being moved (JSON string array).
 const RECORDINGS_TYPE = 'application/x-voz-recordings'
@@ -25,6 +30,8 @@ const RECORDINGS_TYPE = 'application/x-voz-recordings'
 const NEW_PROJECT = 'new'
 // Select values for older projects (not folders yet) start with this prefix, then the project id.
 const OLDER = 'p:'
+// Errors of the project API (deleting a loose recording) are kept with this prefix: they have their own messages.
+const PROJECT_ERROR = 'project:'
 
 interface Props {
   active?: boolean
@@ -37,21 +44,27 @@ interface Props {
   /** Every project of the library; the ones that are not folders are drawn as cards too. */
   projects?: LibraryState
   onReloadProjects?: () => void
-  /** Opens the trim screen for a recording that is already in the library (no import). */
-  onTrim?: (imported: ImportResult) => void
+  /** Opens the screen that transcribes one recording already in the library (engine, range, speakers; no import). */
+  onTranscribe?: (imported: ImportResult) => void
+  /** Opens the screen to import and transcribe one new recording. */
+  onNewTranscription?: () => void
   /** Range chosen per recording id; shown on its row. */
   trims?: Record<string, TrimRange>
-}
-function stateTag(state: JobState): 'green' | 'red' | 'blue' | 'gray' {
-  if (state === 'COMPLETED') return 'green'
-  if (state === 'FAILED') return 'red'
-  return PROCESSABLE_STATES.has(state) ? 'blue' : 'gray'
+  /** Changes when a model is installed or removed: refreshes the engines of the project queue. */
+  modelsVersion?: number
 }
 
 // A merge source is a library project (folderId) or an older project that becomes one first (projectId).
-type Dialog = { kind: 'create'; moveIds?: string[] } | { kind: 'rename'; folder: LibraryFolder } | { kind: 'delete'; folder: LibraryFolder } | { kind: 'merge'; from: { folderId: string | null; projectId: string; name: string } }
+type Dialog =
+  | { kind: 'create'; moveIds?: string[] }
+  | { kind: 'rename'; folder: LibraryFolder }
+  | { kind: 'delete'; folder: LibraryFolder }
+  | { kind: 'merge'; from: { folderId: string | null; projectId: string; name: string } }
+  | { kind: 'deleteRecording'; recording: OrganizedRecording }
 
-export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, initialFolderId = null, folderId: controlledFolderId, onNavigateFolder, onUploadingChange, projects, onReloadProjects, onTrim, trims = {} }: Props) {
+type UploadRow = { folderId: string; name: string; status: 'uploading' | 'done' | 'failed' | 'unconfirmed'; fraction: number; detail?: string }
+
+export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, initialFolderId = null, folderId: controlledFolderId, onNavigateFolder, onUploadingChange, projects, onReloadProjects, onTranscribe, onNewTranscription, trims = {}, modelsVersion = 0 }: Props) {
   const { t, tn } = useI18n()
   const id = useId()
   const [snapshot, setSnapshot] = useState<OrganizedSnapshot | null>(null)
@@ -70,15 +83,17 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const [uploading, setUploading] = useState(false)
   const [adding, setAdding] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
+  // Recordings the next queue of this project will transcribe; null while its start panel is closed.
+  const [queueScope, setQueueScope] = useState<{ ids: string[]; title: string } | null>(null)
   const [dropFolder, setDropFolder] = useState<string | null>(null)
   const [addingFolder, setAddingFolder] = useState(initialFolderId)
   const [dragging, setDragging] = useState(false)
   const uploadRunning = useRef(false)
-  const [uploadRows, setUploadRows] = useState<{ folderId: string; name: string; status: 'uploading' | 'done' | 'failed' | 'unconfirmed'; fraction: number; detail?: string }[]>([])
+  const [uploadRows, setUploadRows] = useState<UploadRow[]>([])
   const [seenActive, setSeenActive] = useState(active)
   const folderIdRef = useRef(folderId)
   // The folder can also change from the browser history (not through changeFolder), and the screen stays mounted while hidden: no dialog follows either.
-  if (addingFolder !== folderId) { setAddingFolder(folderId); setAdding(false); setSuggesting(false); setDialog(null) }
+  if (addingFolder !== folderId) { setAddingFolder(folderId); setAdding(false); setSuggesting(false); setDialog(null); setQueueScope(null) }
   if (seenActive !== active) { setSeenActive(active); if (!active) { setAdding(false); setSuggesting(false); setDialog(null) } }
 
   // Reloads can overlap; only the answer to the newest request may change the view.
@@ -106,6 +121,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
     setLocalFolderId(next)
     setAdding(false)
     setSuggesting(false)
+    setQueueScope(null)
     onNavigateFolder?.(next)
     setSelected([])
     setDestination('')
@@ -128,7 +144,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       done()
       await reload()
     } catch (caught) {
-      setError(caught instanceof OrganizedLibraryError ? caught.code : 'generic')
+      setError(caught instanceof OrganizedLibraryError ? caught.code : caught instanceof ProjectError ? PROJECT_ERROR + caught.code : 'generic')
     } finally { busyRef.current = false; setBusy(false) }
   }
   const importFiles = async (files: File[], folder: LibraryFolder) => {
@@ -138,7 +154,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
     setUploadRows([])
     for (const file of files) {
       setUploadRows((rows) => [...rows, { folderId: folder.id, name: file.name, status: 'uploading', fraction: 0 }])
-      const patch = (change: Partial<(typeof uploadRows)[number]>) => {
+      const patch = (change: Partial<UploadRow>) => {
         setUploadRows((rows) => rows.map((row, index) => index === rows.length - 1 ? { ...row, ...change } : row))
       }
       try {
@@ -173,15 +189,17 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
 
   const activeFolder = snapshot?.folders.find((item) => item.id === folderId)
   const visible = snapshot?.recordings.filter((item) => item.folder_id === folderId) ?? []
-  // Only recordings still on screen are moved: a stale selection must not make the whole batch fail.
+  // Only recordings still on screen are moved or queued: a stale selection must not make the whole batch fail.
   const chosen = selected.filter((value) => visible.some((item) => item.media_asset_id === value))
-  const allChosen = visible.length > 0 && chosen.length === visible.length
-  // Folder projects own a physical project; every other project is listed as its own card.
-  // A project whose audios are all organized elsewhere (merged away) has nothing left to show.
+  const recordingsOf = (projectId: string) => snapshot?.recordings.filter((recording) => recording.project_id === projectId) ?? []
+  const folderProjects = new Set(snapshot?.folders.map((folder) => folder.upload_project_id) ?? [])
+  // Folder projects own a physical project. Any other project is its own card only while it groups several loose
+  // recordings (or none, so it can still be removed). A project made for a single recording ("Transcribir un audio")
+  // is that recording: it shows once, in the loose list, not also as a card.
   const otherProjects = snapshot !== null && projects?.phase === 'ready' ? projects.items.filter((item) => {
-    if (snapshot.folders.some((folder) => folder.upload_project_id === item.project_id)) return false
-    const own = snapshot.recordings.filter((recording) => recording.project_id === item.project_id)
-    return own.length === 0 || own.some((recording) => recording.folder_id === null)
+    if (folderProjects.has(item.project_id)) return false
+    const own = recordingsOf(item.project_id)
+    return own.length === 0 || own.filter((recording) => recording.folder_id === null).length >= 2
   }) : []
   // Everything audios or projects can go into: library projects, then the older projects Home draws as cards.
   const destinations = (exceptFolder: string | null, exceptProject: string | null) => [
@@ -195,12 +213,30 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   // One alert at a time: while a dialog is on screen the error shows inside it (without Retry, which would not repeat its action).
   const dialogOpen = dialog !== null || (adding && snapshot !== null && activeFolder !== undefined) || (suggesting && snapshot !== null && folderId === null)
   const retryAll = () => { void reload(); onReloadProjects?.() }
+  const describeError = (code: string) => code.startsWith(PROJECT_ERROR)
+    ? translateCode('err.project.', code.slice(PROJECT_ERROR.length), 'organized.error.generic')
+    : translateCode('organized.error.', code, 'organized.error.generic')
   const errorNotice = (retry: boolean) => error
-    ? <Notice kind="error" title={t('organized.error')} subtitle={translateCode('organized.error.', error, 'organized.error.generic')} {...(retry ? { action: { label: t('common.retry'), onClick: retryAll } } : {})} />
+    ? <Notice kind="error" title={t('organized.error')} subtitle={describeError(error)} {...(retry ? { action: { label: t('common.retry'), onClick: retryAll } } : {})} />
     : retry && projectsFailed !== undefined
       ? <Notice kind="error" title={t('lib.error.title')} subtitle={projectsFailed ?? t('recent.error.generic')} action={{ label: t('common.retry'), onClick: retryAll }} />
       : null
   const invalidName = name.trim().length < 1 || name.trim().length > 200
+
+  // Folder suggestions: the folder and its move are one action; if the move fails the empty folder is removed again.
+  const acceptSuggestion = async (folderName: string, ids: string[]) => {
+    let ok = false
+    await perform(async () => {
+      const created = await saveLibraryFolder(folderName)
+      try {
+        await assignLibraryFolder(ids, created.id)
+      } catch (caught) {
+        await deleteLibraryFolder(created.id).catch(() => undefined)
+        throw caught
+      }
+    }, () => { ok = true })
+    return ok
+  }
 
   const submit = (current: Dialog) => {
     if (current.kind === 'merge') {
@@ -213,6 +249,14 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       }, () => { changeFolder(null); setDialog(null); setMoved(t('organized.merged', { from: from.name, to: targetName })); onReloadProjects?.() })
     } else if (current.kind === 'delete') {
       void perform(() => deleteLibraryFolder(current.folder.id), () => { setDialog(null); changeFolder(null); onReloadProjects?.() })
+    } else if (current.kind === 'deleteRecording') {
+      // The recording is the only one of its project, so the project goes with it (same guarded delete as Home had).
+      const { recording } = current
+      void perform(() => deleteProject(recording.project_id), () => {
+        setDialog(null)
+        setSelected((ids) => ids.filter((value) => value !== recording.media_asset_id))
+        onReloadProjects?.()
+      })
     } else if (!invalidName && current.kind === 'create' && current.moveIds) {
       // "Nuevo proyecto…" from the Move menu: create the project and move the ticked audios in one action.
       const { moveIds } = current
@@ -231,19 +275,11 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const addExisting = (ids: string[], target: LibraryFolder) => {
     void perform(() => assignLibraryFolder(ids, target.id), () => { setAdding(false); setMoved(tn('organized.added', ids.length, { name: target.name })) })
   }
-  // Folder suggestions: the folder and its move are one action; if the move fails the empty folder is removed again.
-  const acceptSuggestion = async (folderName: string, ids: string[]) => {
-    let ok = false
-    await perform(async () => {
-      const created = await saveLibraryFolder(folderName)
-      try {
-        await assignLibraryFolder(ids, created.id)
-      } catch (caught) {
-        await deleteLibraryFolder(created.id).catch(() => undefined)
-        throw caught
-      }
-    }, () => { ok = true })
-    return ok
+  const moveChosen = () => {
+    const target = destination === 'root' ? null : destination
+    const label = target === null ? t('organized.root') : (destinations(null, null).find((item) => item.value === target)?.name ?? '')
+    const ids = chosen
+    void perform(async () => { await assignLibraryFolder(ids, target === null ? null : await folderOf(target)) }, () => { setSelected([]); setDestination(''); setMoved(tn('organized.moved', ids.length, { name: label })) })
   }
   // Recordings dragged onto a folder card (native HTML5 drag and drop). Dragging a ticked row carries every ticked row.
   const canDrag = snapshot !== null && folderId === null && snapshot.folders.length > 0
@@ -284,99 +320,183 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
     },
   } : {}
 
+  const transcribeOne = onTranscribe
+    ? (row: RecordingRow) => { onTranscribe(importedFromRecording(row, { id: row.project_id, name: row.project_name })) }
+    : undefined
+  // A loose recording that is the only one of its project can be deleted from the list (its project goes with it).
+  const rowActions = (row: RecordingRow): RowAction[] => {
+    const recording = visible.find((item) => item.media_asset_id === row.media_asset_id)
+    if (!recording || recording.folder_id !== null || folderProjects.has(recording.project_id) || recordingsOf(recording.project_id).length !== 1) return []
+    return [{ id: 'delete', label: t('rec.delete'), danger: true, onClick: () => { openDialog({ kind: 'deleteRecording', recording }) } }]
+  }
+  const doneCount = (rows: readonly RecordingRow[]) => rows.filter((item) => item.latest_job?.state === 'COMPLETED').length
+  const pending = visible.filter(needsTranscription)
+
+  const selectionBar = chosen.length > 0 ? (
+    <div className="voz-organized__selection" role="group" aria-label={t('organized.selection')}>
+      <span role="status" className="voz-organized__selection-count">{tn('organized.selected', chosen.length)}</span>
+      {activeFolder ? (
+        <Button size="md" kind="primary" disabled={uploading} onClick={() => { setQueueScope({ ids: chosen, title: tn('organized.transcribe.title.selected', chosen.length) }) }}>
+          {tn('organized.transcribe.selected', chosen.length)}
+        </Button>
+      ) : null}
+      <Select id={id + '-destination'} labelText={t('organized.move.to')} size="md" value={destination} onChange={(event) => { if (event.target.value === NEW_PROJECT) openDialog({ kind: 'create', moveIds: chosen }); else setDestination(event.target.value) }}>
+        <SelectItem value="" text={t('organized.destination')} />
+        <SelectItem value={NEW_PROJECT} text={t('organized.destination.new')} />
+        {folderId !== null ? <SelectItem value="root" text={t('organized.root')} /> : null}
+        {destinations(folderId, null).map((item) => <SelectItem key={item.value} value={item.value} text={item.name} />)}
+      </Select>
+      <Button size="md" kind="secondary" disabled={!destination || busy} onClick={moveChosen}>{t('organized.move')}</Button>
+      <Button size="md" kind="ghost" onClick={() => { setSelected([]); setDestination('') }}>{t('organized.clear')}</Button>
+    </div>
+  ) : null
+
+  const table = (label: string) => visible.length > 0 ? (
+    <RecordingTable
+      label={label}
+      rows={visible}
+      selected={chosen}
+      onSelectionChange={setSelected}
+      trims={trims}
+      onOpenJob={(jobId) => { onOpenJob(jobId, folderId) }}
+      {...(transcribeOne ? { onTranscribe: transcribeOne } : {})}
+      extraActions={rowActions}
+      {...(canDrag ? { onRowDragStart: startDrag, onRowDragEnd: () => { setDropFolder(null) } } : {})}
+    />
+  ) : null
+
+  const status = (
+    <>
+      {dialogOpen ? null : errorNotice(true)}
+      {moved ? <p role="status" tabIndex={-1} ref={movedRef} className="voz-organized__status">{moved}</p> : null}
+    </>
+  )
+
   return (
     <div {...dropProps} className={dragging ? 'voz-organized__area voz-organized__area--drag' : 'voz-organized__area'}>
-    {dragging && activeFolder ? <p className="voz-organized__drop-hint" aria-hidden="true">{t('organized.drop.hint', { name: activeFolder.name })}</p> : null}
-    <Panel titleId="organized-title" title={t('organized.title')} description={t('organized.description')}
-      actions={<Button disabled={uploading} renderIcon={Add} onClick={() => { openDialog({ kind: 'create' }) }}>{t('organized.new')}</Button>}>
-      <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
-        <BreadcrumbItem href="#/" onClick={(event) => { event.preventDefault(); changeFolder(null) }} isCurrentPage={folderId === null}>{t('work.crumb.home')}</BreadcrumbItem>
-        {activeFolder ? <BreadcrumbItem isCurrentPage>{activeFolder.name}</BreadcrumbItem> : null}
-      </Breadcrumb>
-      {dialogOpen ? null : errorNotice(true)}
+      {dragging && activeFolder ? <p className="voz-organized__drop-hint" aria-hidden="true">{t('organized.drop.hint', { name: activeFolder.name })}</p> : null}
       {!snapshot && !error ? <Busy description={t('lib.loading')} /> : null}
-      {snapshot && folderId === null && (snapshot.folders.length > 0 || otherProjects.length > 0) ? (
-        <>
-          <h3 className="voz-organized__heading">{t('organized.folders.title')}</h3>
-          <div className="voz-organized__folders">
-            {snapshot.folders.map((folder) => (
-              <button type="button" className={dropFolder === folder.id ? 'voz-organized__folder voz-organized__folder--target' : 'voz-organized__folder'} key={folder.id} aria-label={t('organized.folder.open', { name: folder.name })} onClick={() => { changeFolder(folder.id) }}
-                onDragOver={(event) => { if (carriesRecordings(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropFolder(folder.id) } }}
-                onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropFolder((current) => current === folder.id ? null : current) }}
-                onDrop={(event) => { dropRecordings(event, folder) }}>
-                <Folder size={32} aria-hidden="true" />
-                <span className="voz-organized__folder-name">{folder.name}</span>
-                <span className="voz-organized__folder-count">{tn('organized.folder.count', snapshot.recordings.filter((item) => item.folder_id === folder.id).length)}</span>
-              </button>
-            ))}
-            {/* Hidden screens keep their state; unmounting the cards closes their rename/delete dialogs with the view. */}
-            {active ? <ProjectCards items={otherProjects} count={(item) => snapshot.recordings.filter((recording) => recording.project_id === item.project_id).length}
-              onOpen={(item) => { onOpenProject(item.project_id, null, null) }} onReload={retryAll}
-              onMerge={(item) => { openDialog({ kind: 'merge', from: { folderId: null, projectId: item.project_id, name: item.name } }) }} /> : null}
-          </div>
-        </>
-      ) : null}
-      {snapshot && activeFolder ? (
-        <div className="voz-organized__toolbar">
-          <Button disabled={uploading} kind="secondary" onClick={() => { setError(null); setAdding(true) }}>{t('organized.add.open')}</Button>
-          <Button disabled={uploading} kind="tertiary" onClick={() => { openDialog({ kind: 'rename', folder: activeFolder }) }}>{t('organized.rename')}</Button>
-          <Button disabled={uploading} kind="tertiary" onClick={() => { openDialog({ kind: 'merge', from: { folderId: activeFolder.id, projectId: activeFolder.upload_project_id, name: activeFolder.name } }) }}>{t('organized.merge')}</Button>
-          <Button disabled={uploading} kind="danger--tertiary" onClick={() => { openDialog({ kind: 'delete', folder: activeFolder }) }}>{t('organized.delete')}</Button>
+      {!snapshot && error ? errorNotice(true) : null}
+
+      {snapshot && folderId === null ? (
+        <div className="voz-organized">
+          {status}
+          <Panel titleId={id + '-projects'} title={t('organized.title')} description={t('organized.description')}
+            actions={<Button size="md" kind="secondary" disabled={uploading} renderIcon={Add} onClick={() => { openDialog({ kind: 'create' }) }}>{t('organized.new')}</Button>}>
+            {snapshot.folders.length > 0 || otherProjects.length > 0 ? (
+              <div className="voz-organized__folders">
+                {snapshot.folders.map((folder) => {
+                  const own = snapshot.recordings.filter((item) => item.folder_id === folder.id)
+                  return (
+                    <CollectionCard key={folder.id} name={folder.name} count={own.length} done={doneCount(own)}
+                      openLabel={t('organized.folder.open', { name: folder.name })}
+                      onOpen={() => { changeFolder(folder.id) }}
+                      target={dropFolder === folder.id}
+                      actions={[
+                        { id: 'rename', label: t('lib.rename'), onClick: () => { openDialog({ kind: 'rename', folder }) } },
+                        { id: 'merge', label: t('organized.merge'), onClick: () => { openDialog({ kind: 'merge', from: { folderId: folder.id, projectId: folder.upload_project_id, name: folder.name } }) } },
+                        { id: 'delete', label: t('lib.delete'), danger: true, onClick: () => { openDialog({ kind: 'delete', folder }) } },
+                      ]}
+                      onDragOver={(event) => { if (carriesRecordings(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropFolder(folder.id) } }}
+                      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropFolder((current) => current === folder.id ? null : current) }}
+                      onDrop={(event) => { dropRecordings(event, folder) }} />
+                  )
+                })}
+                {/* Hidden screens keep their state; unmounting the cards closes their rename/delete dialogs with the view. */}
+                {active ? <ProjectCards items={otherProjects} count={(item: LibraryItem) => recordingsOf(item.project_id).length}
+                  done={(item: LibraryItem) => doneCount(recordingsOf(item.project_id))}
+                  onOpen={(item) => { onOpenProject(item.project_id, null, null) }} onReload={retryAll}
+                  onMerge={(item) => { openDialog({ kind: 'merge', from: { folderId: null, projectId: item.project_id, name: item.name } }) }} /> : null}
+              </div>
+            ) : (
+              <p className="voz-field-note">{t('organized.empty.start')}</p>
+            )}
+          </Panel>
+
+          <Panel titleId={id + '-loose'} title={t('organized.loose.title')} description={t('organized.loose.description')}
+            actions={
+              <>
+                {visible.length >= 2 ? <Button size="md" kind="ghost" disabled={uploading} onClick={() => { setError(null); setSuggesting(true) }}>{t('organized.suggest.open')}</Button> : null}
+                {onNewTranscription ? <Button size="md" kind="primary" onClick={onNewTranscription}>{t('organized.transcribe.one')}</Button> : null}
+              </>
+            }>
+            {visible.length === 0 ? <p role="status" className="voz-field-note">{t('organized.empty.root')}</p> : null}
+            {canDrag && visible.length > 0 ? <p className="voz-organized__drag-hint">{t('organized.drag.hint')}</p> : null}
+            {selectionBar}
+            {table(t('organized.loose.table'))}
+          </Panel>
         </div>
       ) : null}
-      {activeFolder ? (
-        <div className="voz-dropzone">
-          <FileUploaderDropContainer labelText={t('project.drop')} multiple disabled={uploading} onAddFiles={(_event, { addedFiles }) => { void importFiles(addedFiles, activeFolder) }} />
-          <p className="voz-field-note">{t('import.formats')}</p>
+
+      {snapshot && folderId !== null ? (
+        <div className="voz-organized">
+          <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
+            <BreadcrumbItem href="#/" onClick={(event) => { event.preventDefault(); changeFolder(null) }}>{t('work.crumb.home')}</BreadcrumbItem>
+            {activeFolder ? <BreadcrumbItem isCurrentPage>{activeFolder.name}</BreadcrumbItem> : null}
+          </Breadcrumb>
+          {missingFolder ? <Notice kind="warning" title={translateCode('organized.error.', 'folder_not_found', 'organized.error.generic')} action={{ label: t('work.crumb.home'), onClick: () => { changeFolder(null) } }} /> : null}
+          {activeFolder ? (
+            <>
+              <header className="voz-organized__header">
+                <div className="voz-organized__header-text">
+                  <h1 className="voz-page__title">{activeFolder.name}</h1>
+                  <p className="voz-page__description">
+                    {tn('organized.folder.count', visible.length) + (visible.length > 0 ? ' · ' + tn('organized.folder.done', doneCount(visible)) : '')}
+                  </p>
+                </div>
+                <div className="voz-organized__header-actions">
+                  {visible.length > 0 ? (
+                    <Button size="md" kind="primary" disabled={uploading || pending.length === 0}
+                      onClick={() => { setQueueScope({ ids: visible.map((item) => item.media_asset_id), title: t('organized.transcribe.title.all', { name: activeFolder.name }) }) }}>
+                      {t('organized.transcribe.all')}
+                    </Button>
+                  ) : null}
+                  <OverflowMenu size="md" flipped aria-label={t('organized.more')} iconDescription={t('organized.more')}>
+                    <OverflowMenuItem itemText={t('organized.add.open')} disabled={uploading} onClick={() => { setError(null); setAdding(true) }} />
+                    <OverflowMenuItem itemText={t('organized.rename')} disabled={uploading} onClick={() => { openDialog({ kind: 'rename', folder: activeFolder }) }} />
+                    <OverflowMenuItem itemText={t('organized.merge')} disabled={uploading} onClick={() => { openDialog({ kind: 'merge', from: { folderId: activeFolder.id, projectId: activeFolder.upload_project_id, name: activeFolder.name } }) }} />
+                    <OverflowMenuItem itemText={t('organized.delete')} disabled={uploading} isDelete hasDivider onClick={() => { openDialog({ kind: 'delete', folder: activeFolder }) }} />
+                  </OverflowMenu>
+                </div>
+              </header>
+              {status}
+              {visible.length > 0 && pending.length === 0 ? <p className="voz-field-note">{t('organized.transcribe.none')}</p> : null}
+              {visible.some((item) => trims[item.media_asset_id] !== undefined) ? <p className="voz-field-note">{t('trim.queueNote')}</p> : null}
+              {queueScope !== null || visible.some((item) => item.latest_job !== null) ? (
+                <Suspense fallback={<Busy description={t('common.loading')} />}>
+                  <ProjectQueue key={activeFolder.id} projectId={activeFolder.upload_project_id} modelsVersion={modelsVersion}
+                    mediaAssetIds={queueScope?.ids ?? []} startOpen={queueScope !== null} startTitle={queueScope?.title ?? ''}
+                    onCloseStart={() => { setQueueScope(null); setSelected([]) }}
+                    onOpenJob={(jobId) => { onOpenJob(jobId, folderId) }} onChanged={() => { void reload() }} />
+                </Suspense>
+              ) : null}
+              {visible.length === 0 ? <p role="status" className="voz-field-note">{t('organized.empty.folder')}</p> : null}
+              {selectionBar}
+              {table(t('organized.recordings.table', { name: activeFolder.name }))}
+              <section className="voz-organized__upload-area" aria-labelledby={id + '-upload'}>
+                <h2 id={id + '-upload'} className="voz-organized__heading">{t('organized.upload.title')}</h2>
+                <div className="voz-dropzone">
+                  <FileUploaderDropContainer labelText={t('project.drop')} multiple disabled={uploading} onAddFiles={(_event, { addedFiles }) => { void importFiles(addedFiles, activeFolder) }} />
+                  <p className="voz-field-note">{t('import.formats')}</p>
+                </div>
+                {uploadRows.map((row, index) => row.folderId !== folderId ? null : (
+                  <div key={index} className="voz-organized__upload">
+                    {row.status === 'failed' ? <Notice kind="error" title={t('organized.upload.failed', { name: row.name })} {...(row.detail ? { subtitle: row.detail } : {})} /> : null}
+                    {row.status === 'unconfirmed' ? <Notice kind="error" title={t('organized.upload.unconfirmed', { name: row.name })} /> : null}
+                    {row.status === 'uploading' || row.status === 'done' ? <ProgressBar label={row.name} value={Math.round(row.fraction * 100)} max={100} status={row.status === 'done' ? 'finished' : 'active'} helperText={row.status === 'done' ? t('organized.upload.done', { name: row.name }) : t('project.upload.progress', { pct: Math.round(row.fraction * 100) })} /> : null}
+                  </div>
+                ))}
+              </section>
+            </>
+          ) : null}
         </div>
       ) : null}
-      {uploadRows.map((row, index) => row.folderId !== folderId ? null : (
-        <div key={index} className="voz-organized__upload">
-          {row.status === 'failed' ? <Notice kind="error" title={t('organized.upload.failed', { name: row.name })} {...(row.detail ? { subtitle: row.detail } : {})} /> : null}
-          {row.status === 'unconfirmed' ? <Notice kind="error" title={t('organized.upload.unconfirmed', { name: row.name })} /> : null}
-          {row.status === 'uploading' || row.status === 'done' ? <ProgressBar label={row.name} value={Math.round(row.fraction * 100)} max={100} status={row.status === 'done' ? 'finished' : 'active'} helperText={row.status === 'done' ? t('organized.upload.done', { name: row.name }) : t('project.upload.progress', { pct: Math.round(row.fraction * 100) })} /> : null}
-        </div>
-      ))}
-      {missingFolder ? <Notice kind="warning" title={translateCode('organized.error.', 'folder_not_found', 'organized.error.generic')} action={{ label: t('work.crumb.home'), onClick: () => { changeFolder(null) } }} /> : null}
-      {snapshot && !missingFolder && visible.length === 0 ? <p role="status">{t(folderId === null ? 'organized.empty.root' : 'organized.empty.folder')}</p> : null}
-      {snapshot && folderId === null && snapshot.folders.length === 0 && otherProjects.length === 0 && visible.length === 0 ? <p>{t('organized.empty.start')}</p> : null}
-      {moved ? <p role="status" tabIndex={-1} ref={movedRef}>{moved}</p> : null}
-      {snapshot && folderId === null && visible.length > 0 ? <h3 className="voz-organized__heading">{t('organized.loose.title')}</h3> : null}
-      {canDrag && visible.length > 0 ? <p className="voz-organized__drag-hint">{t('organized.drag.hint')}</p> : null}
-      {visible.length > 0 ? (
-        <div className="voz-organized__toolbar">
-          <Checkbox id={id + '-all'} labelText={t('organized.select_all')} checked={allChosen} indeterminate={chosen.length > 0 && !allChosen} onChange={() => { setSelected(allChosen ? [] : visible.map((item) => item.media_asset_id)) }} />
-          {folderId === null && visible.length >= 2 ? <Button disabled={uploading} kind="tertiary" onClick={() => { setError(null); setSuggesting(true) }}>{t('organized.suggest.open')}</Button> : null}
-          {chosen.length > 0 ? <>
-          <span role="status">{tn('organized.selected', chosen.length)}</span>
-          <Select id={id + '-destination'} labelText={t('organized.move.to')} value={destination} onChange={(event) => { if (event.target.value === NEW_PROJECT) openDialog({ kind: 'create', moveIds: chosen }); else setDestination(event.target.value) }}>
-            <SelectItem value="" text={t('organized.destination')} />
-            <SelectItem value={NEW_PROJECT} text={t('organized.destination.new')} />
-            {folderId !== null ? <SelectItem value="root" text={t('organized.root')} /> : null}
-            {destinations(folderId, null).map((item) => <SelectItem key={item.value} value={item.value} text={item.name} />)}
-          </Select>
-          <Button disabled={!destination || busy} onClick={() => { const target = destination === 'root' ? null : destination; const label = target === null ? t('organized.root') : (destinations(null, null).find((item) => item.value === target)?.name ?? ''); void perform(async () => { await assignLibraryFolder(chosen, target === null ? null : await folderOf(target)) }, () => { setSelected([]); setDestination(''); setMoved(tn('organized.moved', chosen.length, { name: label })) }) }}>{t('organized.move')}</Button>
-          </> : null}
-        </div>
-      ) : null}
-      {visible.some((item) => !item.latest_job) ? <p id={id + '-scope'} className="voz-field-note">{t('organized.project.scope')}</p> : null}
-      {onTrim && visible.some((item) => trims[item.media_asset_id] !== undefined) ? <p className="voz-field-note">{t('trim.queueNote')}</p> : null}
-      {visible.map((item) => (
-        <div className="voz-organized__recording" key={item.media_asset_id} {...(canDrag ? { draggable: true, onDragStart: (event: DragEvent) => { startDrag(event, item.media_asset_id) }, onDragEnd: () => { setDropFolder(null) } } : {})}>
-          {canDrag ? <Draggable size={16} aria-hidden="true" /> : null}
-          <Checkbox id={id + '-' + item.media_asset_id} labelText={t('organized.select', { name: item.filename })} hideLabel checked={selected.includes(item.media_asset_id)} onChange={(_event, { checked }) => { setSelected((current) => checked ? [...current, item.media_asset_id] : current.filter((value) => value !== item.media_asset_id)) }} />
-          <div className="voz-organized__recording-name">{item.filename}{trims[item.media_asset_id] ? <Tag type="outline" size="md">{t('trim.row', { start: formatTrimTime(trims[item.media_asset_id]!.startMs), end: formatTrimTime(trims[item.media_asset_id]!.endMs) })}</Tag> : null}</div>
-          {item.latest_job ? <Tag type={stateTag(item.latest_job.state)}>{t(`job.state.${item.latest_job.state}`)}</Tag> : <Tag type="gray">{t('lib.state.none')}</Tag>}
-          {item.latest_job ? <Button kind="tertiary" size="sm" aria-label={t('organized.open.job', { name: item.filename })} onClick={() => { if (item.latest_job) onOpenJob(item.latest_job.id, folderId) }}>{t('lib.open.transcript')}</Button> : null}
-          {!item.latest_job ? <Button kind="ghost" size="sm" aria-describedby={id + '-scope'} aria-label={t('organized.open.project', { name: item.filename })} onClick={() => { onOpenProject(item.project_id, folderId, activeFolder?.name ?? null) }}>{t('organized.open.queue')}</Button> : null}
-          {onTrim ? <Button kind="ghost" size="sm" renderIcon={Cut} aria-label={t('trim.open.named', { name: item.filename })} onClick={() => { onTrim(importedFromRecording(item, { id: item.project_id, name: item.project_name })) }}>{t('trim.open')}</Button> : null}
-        </div>
-      ))}
+
       {dialog ? (
-        <Modal open size="sm" danger={dialog.kind === 'delete'} closeButtonLabel={t('common.close')}
-          modalHeading={dialog.kind === 'delete' ? t('organized.delete.title', { name: dialog.folder.name }) : dialog.kind === 'merge' ? t('organized.merge.title', { name: dialog.from.name }) : t(dialog.kind === 'create' ? 'organized.new' : 'organized.rename')}
-          primaryButtonText={t(dialog.kind === 'delete' ? 'organized.delete.confirm' : dialog.kind === 'merge' ? 'organized.merge.confirm' : dialog.kind === 'create' ? 'organized.create' : 'lib.rename.save')}
-          secondaryButtonText={t('common.cancel')} primaryButtonDisabled={busy || (dialog.kind === 'merge' ? mergeTarget === '' : dialog.kind !== 'delete' && invalidName)}
+        <Modal open size="sm" danger={dialog.kind === 'delete' || dialog.kind === 'deleteRecording'} closeButtonLabel={t('common.close')}
+          modalHeading={dialog.kind === 'delete' ? t('organized.delete.title', { name: dialog.folder.name }) : dialog.kind === 'deleteRecording' ? t('rec.delete.title', { name: dialog.recording.filename }) : dialog.kind === 'merge' ? t('organized.merge.title', { name: dialog.from.name }) : t(dialog.kind === 'create' ? 'organized.new' : 'organized.rename')}
+          primaryButtonText={t(dialog.kind === 'delete' ? 'organized.delete.confirm' : dialog.kind === 'deleteRecording' ? 'rec.delete' : dialog.kind === 'merge' ? 'organized.merge.confirm' : dialog.kind === 'create' ? 'organized.create' : 'lib.rename.save')}
+          secondaryButtonText={t('common.cancel')} primaryButtonDisabled={busy || (dialog.kind === 'merge' ? mergeTarget === '' : dialog.kind !== 'delete' && dialog.kind !== 'deleteRecording' && invalidName)}
           onRequestClose={() => { if (!busyRef.current) { setDialog(null); setError(null) } }}
           onRequestSubmit={() => { submit(dialog) }}>
           {dialog.kind === 'merge' ? <>
@@ -385,7 +505,9 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
               <SelectItem value="" text={t('organized.destination')} />
               {destinations(dialog.from.folderId, dialog.from.projectId).map((item) => <SelectItem key={item.value} value={item.value} text={item.name} />)}
             </Select>
-          </> : dialog.kind === 'delete' ? <p>{t('organized.delete.body')}</p> : <TextInput id={id + '-name'} labelText={t('lib.rename.label')} value={name} maxLength={200} data-modal-primary-focus onChange={(event) => { setName(event.target.value) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (!invalidName) submit(dialog) } }} />}
+          </> : dialog.kind === 'delete' ? <p>{t('organized.delete.body')}</p>
+            : dialog.kind === 'deleteRecording' ? <p>{t('rec.delete.body')}</p>
+              : <TextInput id={id + '-name'} labelText={t('lib.rename.label')} value={name} maxLength={200} data-modal-primary-focus onChange={(event) => { setName(event.target.value) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (!invalidName) submit(dialog) } }} />}
           {errorNotice(false)}
         </Modal>
       ) : null}
@@ -402,7 +524,6 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
             onAccept={acceptSuggestion} onClose={() => { if (!busyRef.current) { setSuggesting(false); setError(null) } }} />
         </Suspense>
       ) : null}
-    </Panel>
     </div>
   )
 }

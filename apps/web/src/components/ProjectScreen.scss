@@ -1,25 +1,29 @@
 @use '../styles/carbon' as *;
 
+// Same shape as a library project's page (OrganizedLibrary).
+.voz-project {
+  display: grid;
+  gap: $spacing-06;
+}
+
+.voz-project__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-05;
+}
+.voz-project__header-text { min-inline-size: 0; }
+.voz-project__header-text .voz-page__title { overflow-wrap: anywhere; }
+
+.voz-project__upload { display: grid; gap: $spacing-04; }
+
 .voz-project__uploads {
   display: grid;
   gap: $spacing-05;
-  margin: $spacing-05 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.voz-project__recordings {
-  margin-block-start: $spacing-05;
-}
-
-.voz-project__link {
-  color: $link-primary;
-  text-decoration: none;
-
-  &:hover {
-    color: $link-primary-hover;
-    text-decoration: underline;
-  }
 }
 
 .voz-project__area--drag { outline: 2px dashed $focus; outline-offset: -2px; }
@@ -34,9 +38,6 @@
   color: $text-primary;
 }
 
-.voz-project__trim {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $spacing-03;
+@media (max-width: 42rem) {
+  .voz-project__header .cds--btn--primary { inline-size: 100%; max-inline-size: none; }
 }
