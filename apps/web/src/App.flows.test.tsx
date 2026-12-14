@@ -373,7 +373,7 @@ async function importFile() {
   fireEvent.change(await screen.findByLabelText(/suelta aquí tu audio o video/i), {
     target: { files: [file] },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Crear proyecto e importar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Importar audio' }))
   await screen.findByRole('heading', { name: 'clase.wav' })
   await waitFor(() => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /motor de prueba/i }).checked).toBe(true)

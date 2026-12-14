@@ -55,6 +55,9 @@ former product name VOZ where they describe it.
   "grabaciones".
 - The library calls its groups folders ("carpetas") instead of projects, in
   both Spanish and English.
+- The single-audio import screen, the glossary and the error messages no
+  longer say "project": the import asks for the audio's name and its button
+  reads "Importar audio".
 
 ### Changed
 

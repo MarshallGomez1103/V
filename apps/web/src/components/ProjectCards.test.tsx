@@ -87,7 +87,7 @@ describe('ProjectCards', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Renombrar carpeta' })
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Otro' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar nombre' }))
-    expect(await within(dialog).findByText('El nombre del proyecto no es válido.')).toBeDefined()
+    expect(await within(dialog).findByText('El nombre no es válido.')).toBeDefined()
   })
 
   it.each([

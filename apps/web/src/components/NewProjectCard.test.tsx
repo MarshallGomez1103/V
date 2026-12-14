@@ -99,7 +99,7 @@ function selectFile(file: File) {
 }
 
 function setName(value: string) {
-  fireEvent.change(screen.getByLabelText(/nombre del proyecto/i), {
+  fireEvent.change(screen.getByLabelText(/^nombre$/i), {
     target: { value },
   })
 }
@@ -119,10 +119,10 @@ describe('NewProjectCard', () => {
     stubCreateProject()
     render(<NewProjectCard onImported={vi.fn()} />)
 
-    const nameInput = screen.getByLabelText<HTMLInputElement>(/nombre del proyecto/i)
+    const nameInput = screen.getByLabelText<HTMLInputElement>(/^nombre$/i)
     expect(nameInput.value).toMatch(/^Grabación /)
     expect(
-      screen.getByRole('button', { name: /crear proyecto e importar/i }),
+      screen.getByRole('button', { name: /importar audio/i }),
     ).toHaveProperty('disabled', true)
   })
 
@@ -138,7 +138,7 @@ describe('NewProjectCard', () => {
     expect(screen.getByText('clase.mp3')).toBeDefined()
     expect(screen.getByText(/archivo listo · 4 B/i)).toBeDefined()
 
-    fireEvent.click(screen.getByRole('button', { name: /crear proyecto e importar/i }))
+    fireEvent.click(screen.getByRole('button', { name: /importar audio/i }))
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/projects',
@@ -178,10 +178,10 @@ describe('NewProjectCard', () => {
     stubCreateProject()
     render(<NewProjectCard onImported={vi.fn()} />)
 
-    expect(screen.getByLabelText<HTMLInputElement>(/project name/i).value).toMatch(
+    expect(screen.getByLabelText<HTMLInputElement>(/^name$/i).value).toMatch(
       /^Recording /,
     )
-    expect(screen.getByRole('button', { name: /create project and import/i })).toBeDefined()
+    expect(screen.getByRole('button', { name: /import audio/i })).toBeDefined()
     expect(screen.getByText(/choose a file to continue/i)).toBeDefined()
   })
 
@@ -208,7 +208,7 @@ describe('NewProjectCard', () => {
     expect(screen.getByText('primero.wav')).toBeDefined()
     expect(screen.getByText(/solo se importa un archivo a la vez/i)).toBeDefined()
     expect(
-      screen.getByRole('button', { name: /crear proyecto e importar/i }),
+      screen.getByRole('button', { name: /importar audio/i }),
     ).toHaveProperty('disabled', false)
   })
 
@@ -218,7 +218,7 @@ describe('NewProjectCard', () => {
     render(<NewProjectCard onImported={onImported} />)
 
     selectFile(makeFile())
-    fireEvent.click(screen.getByRole('button', { name: /crear proyecto e importar/i }))
+    fireEvent.click(screen.getByRole('button', { name: /importar audio/i }))
 
     const first = await waitForUpload()
     await act(async () => {
@@ -263,7 +263,7 @@ describe('NewProjectCard', () => {
     selectFile(makeFile())
     setName('   ')
 
-    const submit = screen.getByRole('button', { name: /crear proyecto e importar/i })
+    const submit = screen.getByRole('button', { name: /importar audio/i })
     expect(submit).toHaveProperty('disabled', true)
 
     fireEvent.submit(submit.closest('form') as HTMLFormElement)
@@ -286,10 +286,10 @@ describe('NewProjectCard', () => {
     render(<NewProjectCard onImported={vi.fn()} />)
 
     selectFile(makeFile())
-    fireEvent.click(screen.getByRole('button', { name: /crear proyecto e importar/i }))
+    fireEvent.click(screen.getByRole('button', { name: /importar audio/i }))
 
     expect(
-      await screen.findByText('El nombre del proyecto no es válido.'),
+      await screen.findByText('El nombre no es válido.'),
     ).toBeDefined()
     expect(FakeXMLHttpRequest.instances).toHaveLength(0)
   })

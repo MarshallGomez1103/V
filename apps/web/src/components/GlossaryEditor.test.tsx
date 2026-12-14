@@ -28,7 +28,7 @@ describe('GlossaryEditor', () => {
     )
     render(<GlossaryEditor projectId="p1" />)
 
-    const box = await screen.findByLabelText('Glosario del proyecto')
+    const box = await screen.findByLabelText('Glosario')
     expect(box).toHaveProperty('value', 'VOZ\nADN')
     expect(screen.getByText(/Lo usan: faster-whisper, cloud-x/)).toBeTruthy()
     expect(screen.getByText(/no cambia el texto transcrito/)).toBeTruthy()
@@ -42,7 +42,7 @@ describe('GlossaryEditor', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<GlossaryEditor projectId="p1" />)
 
-    fireEvent.change(await screen.findByLabelText('Glosario del proyecto'), {
+    fireEvent.change(await screen.findByLabelText('Glosario'), {
       target: { value: ' VOZ \n\nADN\nVOZ' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar glosario' }))
@@ -61,7 +61,7 @@ describe('GlossaryEditor', () => {
       vi.fn<typeof fetch>().mockResolvedValue(response(200, glossary([]))),
     )
     render(<GlossaryEditor projectId="p1" />)
-    const box = await screen.findByLabelText('Glosario del proyecto')
+    const box = await screen.findByLabelText('Glosario')
     const save = screen.getByRole('button', { name: 'Guardar glosario' })
 
     fireEvent.change(box, { target: { value: 'a\nb\nc\nd' } })
@@ -88,7 +88,7 @@ describe('GlossaryEditor', () => {
     )
     render(<GlossaryEditor projectId="p1" />)
 
-    const box = await screen.findByLabelText('Glosario del proyecto')
+    const box = await screen.findByLabelText('Glosario')
     fireEvent.change(box, { target: { value: 'VOZ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar glosario' }))
 
@@ -103,7 +103,7 @@ describe('GlossaryEditor', () => {
     )
     render(<GlossaryEditor projectId="p1" disabled />)
 
-    expect(await screen.findByLabelText('Glosario del proyecto')).toHaveProperty(
+    expect(await screen.findByLabelText('Glosario')).toHaveProperty(
       'disabled',
       true,
     )
