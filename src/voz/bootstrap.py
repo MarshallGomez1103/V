@@ -213,10 +213,12 @@ from voz.infrastructure.persistence.transcription_queues import (
     SqliteTranscriptionQueueRepository,
 )
 from voz.infrastructure.secrets import ProviderSecrets
+from voz.infrastructure.self_update import GitSelfUpdate
 from voz.infrastructure.synthesis_storage import FileSystemSynthesisStorage
 from voz.infrastructure.tts.installed_models import InstalledTtsModels
 from voz.infrastructure.tts.model_store import TtsModelStore
 from voz.infrastructure.tts.sherpa_provider import sherpa_tts_provider
+from voz.interfaces.api.app_update import SelfUpdate, create_app_update_router
 from voz.interfaces.api.custom_model_uploads import create_custom_model_uploads_router
 from voz.interfaces.api.desktop_shortcut import create_desktop_shortcut_router
 from voz.interfaces.api.export import create_export_router
@@ -359,6 +361,7 @@ def create_app(
     auth_token: str | None = None,
     synthesis_providers: Sequence[SpeechSynthesisProvider] | None = None,
     synthesis_catalog: SynthesisModelCatalog | None = None,
+    self_update: SelfUpdate | None = None,
 ) -> FastAPI:
     """Build the local VOZ HTTP application.
 
@@ -373,6 +376,8 @@ def create_app(
     their installed models (tests pass the fake engine); by default they are
     the sherpa-onnx engine (when ``sherpa_onnx`` is importable) and the models
     installed in the TTS store, both read live after an install or delete.
+    ``self_update`` checks and applies updates of the checkout (``/api/update``);
+    by default it is the git checkout V runs from.
     """
     resolved_paths = resolve_voz_paths() if paths is None else paths
     owns_engine = engine is None
@@ -792,6 +797,11 @@ def create_app(
     application.include_router(health_router)
     application.include_router(create_shutdown_router(request_shutdown))
     application.include_router(create_desktop_shortcut_router(desktop_shortcut))
+    application.include_router(
+        create_app_update_router(
+            GitSelfUpdate() if self_update is None else self_update
+        )
+    )
     application.include_router(
         create_transcription_options_router(transcription_options)
     )

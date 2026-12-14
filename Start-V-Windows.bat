@@ -22,9 +22,10 @@ echo Opening V. The first run downloads what it needs and takes a few minutes.
 echo To close V, close this window or press Ctrl+C.
 rem "voz" (not "v"): it exists in every environment, including an old .venv that
 rem predates the "v" entry point; both start the same app. uv run syncs first.
-uv run --extra asr-local --extra diarization voz %*
-if errorlevel 1 goto fail
-exit /b 0
+rem Success exits on the same line: V can update this folder while it runs, and
+rem cmd keeps reading a changed batch file from its old position.
+uv run --extra asr-local --extra diarization voz %* && exit /b 0
+goto fail
 
 :fail
 echo.
