@@ -62,6 +62,8 @@ former product name VOZ where they describe it.
   Analítica") in the player and the properties, and shows none for a loose
   audio, instead of the recording's internal project. Transcribing an audio
   of a folder keeps that folder in the way back.
+- A running folder queue shows how long it has been running and an estimate
+  of the time left next to its percentage.
 
 ### Changed
 

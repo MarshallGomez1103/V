@@ -25,10 +25,13 @@ import {
   type SkippedRecording,
 } from '../api/transcriptionQueue'
 import { useDiarizationModel } from '../hooks/useDiarizationModel'
+import { useNow } from '../hooks/useNow'
 import { useI18n, type I18n, type Translate } from '../i18n/i18n'
 import type { MessageKey } from '../i18n/messages'
+import { formatSeconds } from '../lib/formatTime'
 import { failureMessage } from '../lib/jobFailure'
 import { routeToHash } from '../lib/navigation'
+import { queueTiming } from '../lib/queueTiming'
 import { DiarizationOptions, type DiarizationRequest } from './DiarizationOptions'
 import { Busy } from './Busy'
 import { Notice } from './Notice'
@@ -259,6 +262,15 @@ function QueuePanel({
   const { t, tn } = useI18n()
   const running = queue.state === 'running'
   const pct = Math.round(queue.progress * 100)
+  const now = useNow(running)
+  const timing = running ? queueTiming(queue.created_at, queue.progress, now) : null
+  const progressText = [
+    t('job.progress.pct', { pct }),
+    ...(timing === null ? [] : [
+      t('queue.time.elapsed', { time: formatSeconds(timing.elapsed) }),
+      timing.remaining === null ? t('queue.time.unknown') : t('queue.time.remaining', { time: formatSeconds(timing.remaining) }),
+    ]),
+  ].join(' · ')
 
   return (
     <Panel
@@ -292,7 +304,7 @@ function QueuePanel({
         value={pct}
         max={100}
         status={running ? 'active' : queue.counts.error > 0 ? 'error' : 'finished'}
-        helperText={t('job.progress.pct', { pct })}
+        helperText={progressText}
       />
       <p ref={summaryRef} tabIndex={-1} className="voz-queue__summary" aria-live="polite">
         {summarize(queue, t, tn)}
