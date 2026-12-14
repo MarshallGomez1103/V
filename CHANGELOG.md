@@ -69,6 +69,8 @@ former product name VOZ where they describe it.
   glossary; otherwise it stays in the project list.
 - A project whose recordings are placed in a library project can no longer be
   deleted until they are removed from it.
+- PyAV is locked at 18.1.1: 18.1.0 was withdrawn for a double free when
+  decoding audio with custom channel layouts.
 
 ## [0.2.0] - 2026-11-11
 
