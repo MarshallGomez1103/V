@@ -72,7 +72,7 @@ describe('App', () => {
     stubFetch()
 
     render(<App />)
-    await screen.findByRole('region', { name: 'Mis proyectos' })
+    await screen.findByRole('region', { name: 'Mis carpetas' })
     expect(
       screen.queryByRole('button', { name: /suelta aquí tu audio o video/i, hidden: true }),
     ).toBeNull()
@@ -125,7 +125,7 @@ describe('App', () => {
     expect(
       within(nav).getByRole('link', { name: 'Inicio' }).getAttribute('aria-current'),
     ).toBe('page')
-    expect(screen.getByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
   })
 
   it('el logo de V lleva a Inicio desde cualquier sección', () => {
@@ -135,7 +135,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Modelos' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('link', { name: 'V, ir al inicio' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
     expect(window.location.hash).toBe('#/')
   })
 
@@ -148,7 +148,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Modelos' }),
     ).toBeDefined()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Proyectos' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Carpetas' })).toBeNull()
     expect(window.location.hash).toBe('#/modelos')
 
     fireEvent.click(within(nav).getByRole('link', { name: 'Proveedores cloud' }))
@@ -203,7 +203,7 @@ describe('App', () => {
     act(() => {
       window.location.hash = '#/'
     })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
   })
 
   it('usa el tema oscuro g100 por defecto y g10 si el sistema prefiere claro', () => {

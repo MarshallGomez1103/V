@@ -561,7 +561,7 @@ describe('abrir lo guardado', () => {
     api.state.jobs = [job('COMPLETED', { progress: 1, transcript_id: 't1' })]
     render(<App />)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
     expect(await screen.findByText('clase.wav')).toBeDefined()
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' }))
     expect(window.location.hash).toBe('#/t/job-1')
@@ -577,7 +577,7 @@ describe('abrir lo guardado', () => {
     act(() => {
       window.location.hash = '#/'
     })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
     expect(screen.queryByRole('region', { name: 'Lista de segmentos' })).toBeNull()
   })
 
@@ -625,8 +625,8 @@ describe('abrir lo guardado', () => {
 
     // A project holding a single recording is listed as that recording, not as a card of one.
     expect(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Abrir proyecto Clase' })).toBeNull()
-    expect(screen.queryByRole('table', { name: 'Proyectos' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir carpeta Clase' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Carpetas' })).toBeNull()
     expect(api.calls.some((call) => call.path === '/api/projects')).toBe(true)
   })
 
@@ -718,22 +718,22 @@ describe('abrir lo guardado', () => {
 
   it('crea un proyecto vacío desde Inicio y lo abre sin importar audio', async () => {
     render(<App />)
-    const library = await screen.findByRole('region', { name: 'Mis proyectos' })
-    fireEvent.click(within(library).getByRole('button', { name: 'Nuevo proyecto' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Nuevo proyecto' })
+    const library = await screen.findByRole('region', { name: 'Mis carpetas' })
+    fireEvent.click(within(library).getByRole('button', { name: 'Nueva carpeta' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nueva carpeta' })
     fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Analítica' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear proyecto' }))
-    expect(await screen.findByText('Este proyecto está vacío.')).toBeDefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear carpeta' }))
+    expect(await screen.findByText('Esta carpeta está vacía.')).toBeDefined()
     expect(screen.getByRole('heading', { level: 1, name: 'Analítica' })).toBeDefined()
     expect(screen.getByLabelText(/suelta aquí/i)).toBeDefined()
     expect(api.calls.find((call) => call.path === '/api/library/folders')?.body).toEqual({ name: 'Analítica' })
   })
 
-  it('offers a single New project button on Home even with the projects section open', async () => {
+  it('offers a single New folder button on Home even with the projects section open', async () => {
     render(<App />)
-    await screen.findByRole('region', { name: 'Mis proyectos' })
+    await screen.findByRole('region', { name: 'Mis carpetas' })
     expect(screen.queryByText('Proyectos', { selector: 'summary' })).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Nuevo proyecto', hidden: true })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Nueva carpeta', hidden: true })).toHaveLength(1)
   })
 
   it('abre una carpeta por URL y vuelve a ella desde la transcripción', async () => {
@@ -923,12 +923,12 @@ describe('ajustes', () => {
 
   it('cambia el idioma de toda la interfaz a inglés y lo recuerda', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Proyectos' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Idioma' }))
     fireEvent.click(screen.getByRole('button', { name: 'English' }))
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Folders' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Close server' })).toBeDefined()
     expect(screen.getAllByRole('link', { name: 'Models' }).length).toBeGreaterThan(0)
     expect(window.localStorage.getItem('voz.lang')).toBe('en')

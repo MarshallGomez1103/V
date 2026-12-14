@@ -41,12 +41,12 @@ function renderCards(items: LibraryItem[] = ITEMS, handlers: Partial<Parameters<
 describe('ProjectCards', () => {
   it('shows one card per project with its name and recording count, and opens it', () => {
     const { onOpen } = renderCards()
-    const card = screen.getByRole('button', { name: 'Abrir proyecto Entrevista' })
+    const card = screen.getByRole('button', { name: 'Abrir carpeta Entrevista' })
     expect(card.textContent).toContain('Entrevista')
     expect(card.textContent).toContain('2 audios')
     fireEvent.click(card)
     expect(onOpen).toHaveBeenCalledWith(ITEMS[1])
-    expect(screen.getAllByRole('button', { name: /^Abrir proyecto / })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: /^Abrir carpeta / })).toHaveLength(3)
   })
 
   it('renombra con un modal y recarga; rechaza nombres vacíos', async () => {
@@ -55,7 +55,7 @@ describe('ProjectCards', () => {
     const { onReload } = renderCards()
 
     await pickMenuItem('Acciones de Entrevista', 'Renombrar')
-    const dialog = await screen.findByRole('dialog', { name: 'Renombrar proyecto' })
+    const dialog = await screen.findByRole('dialog', { name: 'Renombrar carpeta' })
     const input = within(dialog).getByRole('textbox', { name: 'Nombre' })
     fireEvent.change(input, { target: { value: '   ' } })
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Guardar nombre' }).disabled).toBe(true)
@@ -84,14 +84,14 @@ describe('ProjectCards', () => {
     )
     renderCards()
     await pickMenuItem('Acciones de Entrevista', 'Renombrar')
-    const dialog = await screen.findByRole('dialog', { name: 'Renombrar proyecto' })
+    const dialog = await screen.findByRole('dialog', { name: 'Renombrar carpeta' })
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Otro' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar nombre' }))
     expect(await within(dialog).findByText('El nombre del proyecto no es válido.')).toBeDefined()
   })
 
   it.each([
-    ['Renombrar', 'Renombrar proyecto'],
+    ['Renombrar', 'Renombrar carpeta'],
     ['Eliminar', 'Eliminar «Entrevista»'],
   ])('Escape cierra el modal de «%s» sin enviar nada', async (opener, heading) => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })))
@@ -144,7 +144,7 @@ describe('ProjectCards', () => {
     await pickMenuItem('Acciones de Entrevista', 'Eliminar')
     const dialog = await screen.findByRole('dialog', { name: 'Eliminar «Entrevista»' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar para siempre' }))
-    expect(await within(dialog).findByText(/Hay una transcripción en curso en este proyecto/)).toBeDefined()
+    expect(await within(dialog).findByText(/Hay una transcripción en curso en esta carpeta/)).toBeDefined()
     expect(onReload).not.toHaveBeenCalled()
   })
 })
@@ -155,5 +155,5 @@ it('explica cómo eliminar un proyecto con audios organizados', async () => {
   await pickMenuItem('Acciones de Entrevista', 'Eliminar')
   const dialog = await screen.findByRole('dialog', { name: 'Eliminar «Entrevista»' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar para siempre' }))
-  expect(await within(dialog).findByText(/saca sus audios de los proyectos y elimina los proyectos asociados/)).toBeDefined()
+  expect(await within(dialog).findByText(/saca sus audios de las carpetas y elimina las carpetas asociadas/)).toBeDefined()
 })

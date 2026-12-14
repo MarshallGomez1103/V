@@ -51,7 +51,7 @@ describe('fetchRecordings', () => {
     )
     const error = await fetchRecordings('p1').catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ProjectError)
-    expect(error).toMatchObject({ code: 'project_not_found', message: 'El proyecto ya no existe.' })
+    expect(error).toMatchObject({ code: 'project_not_found', message: 'La carpeta ya no existe.' })
   })
 
   it('rechaza una respuesta con forma inválida', async () => {

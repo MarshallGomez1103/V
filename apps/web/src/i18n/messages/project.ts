@@ -1,29 +1,29 @@
 import type { Catalog } from '../messages'
 
 export const project = {
-  'project.returnFolder': ['Volver al proyecto', 'Back to project'],
-  'lib.project.named': ['Abrir proyecto {name}', 'Open project {name}'],
-  'project.title': ['Proyecto', 'Project'],
+  'project.returnFolder': ['Volver a la carpeta', 'Back to folder'],
+  'lib.project.named': ['Abrir carpeta {name}', 'Open folder {name}'],
+  'project.title': ['Carpeta', 'Folder'],
   'project.description': [
-    'Suma varios audios al proyecto. V guarda una copia de cada uno en su carpeta de datos y no modifica el original.',
-    'Add several recordings to the project. V keeps a copy of each in its data folder and never changes the original.',
+    'Suma varios audios a la carpeta. V guarda una copia de cada uno entre sus datos y no modifica el original.',
+    'Add several recordings to the folder. V keeps a copy of each with its data and never changes the original.',
   ],
   'project.upload.title': ['Añadir audios', 'Add recordings'],
   'project.drop': [
     'Suelta aquí tus audios o videos, o haz clic para elegirlos',
     'Drop your audio or video files here, or click to choose them',
   ],
-  'project.drop.hint': ['Suelta los audios para subirlos a este proyecto', 'Drop the recordings to upload them to this project'],
+  'project.drop.hint': ['Suelta los audios para subirlos a esta carpeta', 'Drop the recordings to upload them to this folder'],
   'project.upload.waiting': ['En espera', 'Waiting'],
   'project.upload.progress': ['Subiendo {pct} %', 'Uploading {pct} %'],
   'project.upload.failed': ['No se pudo importar {name}', 'Could not import {name}'],
   'project.recordings.title': ['Audios', 'Recordings'],
-  'project.recordings.table': ['Audios del proyecto', 'Recordings of the project'],
+  'project.recordings.table': ['Audios de la carpeta', 'Recordings of the folder'],
   'project.count_one': ['{n} audio', '{n} recording'],
   'project.count_other': ['{n} audios', '{n} recordings'],
   'project.empty': [
-    'Todavía no hay audios en este proyecto.',
-    'There are no recordings in this project yet.',
+    'Todavía no hay audios en esta carpeta.',
+    'There are no recordings in this folder yet.',
   ],
   'project.error.title': [
     'No se pudieron consultar los audios',
@@ -34,7 +34,7 @@ export const project = {
     'The API returned an invalid recording list.',
   ],
   // Cola de transcripción del proyecto
-  'queue.start.title': ['Transcribir el proyecto', 'Transcribe the project'],
+  'queue.start.title': ['Transcribir la carpeta', 'Transcribe the folder'],
   'queue.start.desc': [
     'Se transcriben uno por uno, en el orden en que se importaron, con el mismo motor. Los que ya tienen transcripción se omiten. Solo motores locales.',
     'They are transcribed one by one, in the order they were imported, with the same engine. Recordings that already have a transcript are skipped. Local engines only.',
@@ -71,8 +71,8 @@ export const project = {
     'Could not complete the queue operation (code {code}).',
   ],
   'err.queue.transcription_queue_active': [
-    'Este proyecto ya tiene una cola en curso. Espera a que termine o cancélala.',
-    'This project already has a queue running. Wait for it to finish or cancel it.',
+    'Esta carpeta ya tiene una cola en curso. Espera a que termine o cancélala.',
+    'This folder already has a queue running. Wait for it to finish or cancel it.',
   ],
   'err.queue.transcription_queue_empty': [
     'Ningún audio se puede transcribir ahora: todos se omitieron.',
