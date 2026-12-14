@@ -15,6 +15,8 @@ import './MediaPanel.scss'
 
 interface MediaPanelProps {
   imported: ImportResult
+  /** The library folder holding the recording; a loose recording has none and shows no description. */
+  folderName?: string | null | undefined
   seekToMs: number | null
   seekNonce: number
   stopAtMs?: number | null
@@ -37,6 +39,7 @@ interface MediaPanelProps {
 /** Reproductor del original (controles Carbon), forma de onda y, si se da, la línea de tiempo. */
 export function MediaPanel({
   imported,
+  folderName = null,
   seekToMs,
   seekNonce,
   stopAtMs = null,
@@ -52,12 +55,12 @@ export function MediaPanel({
   titleId = 'audio-title',
 }: MediaPanelProps) {
   const { t } = useI18n()
-  const { media, project } = imported
+  const { media } = imported
   return (
     <Panel
       titleId={titleId}
       title={title ?? media.filename}
-      description={t('media.description', { project: project.name })}
+      description={folderName === null ? undefined : t('media.folder', { name: folderName })}
       actions={
         onChangeFile ? (
           <Button kind="ghost" size="sm" renderIcon={Renew} onClick={onChangeFile}>

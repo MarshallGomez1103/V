@@ -13,6 +13,8 @@ import './PropertiesPanel.scss'
 
 interface PropertiesPanelProps {
   imported: ImportResult
+  /** The library folder holding the recording; a loose recording has no folder row. */
+  folderName?: string | null | undefined
   job: JobView | null
   /** Exportar, Leer/Editar… (solo cuando hay transcripción terminada). */
   tools?: ReactNode
@@ -29,9 +31,9 @@ function Row({ label, hint, children }: { label: string; hint?: 'term.fingerprin
 }
 
 /** Propiedades de la transcripción (archivo, idioma, modelo, hablantes…), a la derecha del texto. */
-export function PropertiesPanel({ imported, job, tools, onAdjust }: PropertiesPanelProps) {
+export function PropertiesPanel({ imported, folderName = null, job, tools, onAdjust }: PropertiesPanelProps) {
   const { t } = useI18n()
-  const { media, project } = imported
+  const { media } = imported
   const selection = job?.selection
   const execution = selection?.execution
   const quality = selection?.quality_profile
@@ -42,7 +44,7 @@ export function PropertiesPanel({ imported, job, tools, onAdjust }: PropertiesPa
     <Panel titleId="props-title" title={t('props.title')} description={t('props.description')}>
       <dl className="voz-props">
         {media.sha256 !== '' ? <Row label={t('props.file')}>{media.filename}</Row> : null}
-        <Row label={t('props.project')}>{project.name}</Row>
+        {folderName === null ? null : <Row label={t('props.folder')}>{folderName}</Row>}
         {media.duration_ms !== null ? (
           <Row label={t('media.duration')}>{formatDuration(media.duration_ms)}</Row>
         ) : null}
