@@ -22,12 +22,22 @@ former product name VOZ where they describe it.
   subcarpeta", moves a folder with "Mover carpeta" and shows the whole path in
   the breadcrumb. Home lists only top-level folders, and a folder with
   subfolders asks to move or delete them before it can be deleted.
+- A **Verificación** panel beside a finished transcript: pick the rules,
+  press Verify and see the result, the counts and each finding grouped by
+  rule. Clicking a finding plays that point of the audio and highlights the
+  segment.
 - Transcript verification: `GET /api/transcripts/{id}/verification` checks a
   transcript against a JSON policy (long gaps without text, doubtful speech,
   repeated lines, impossible speaker turns, speaker count, language) and
   reports each finding with its segments. A built-in `default` policy works
   with no setup; others are saved under `/api/verification/policies`. The
   checks are deterministic and never change the transcript (ADR-0014).
+- `v mcp`: an MCP server over stdio so coding assistants such as Claude Code
+  can transcribe files from allowed folders with a running V, follow the job,
+  read the transcript and verify it. Loopback only, local models only, no
+  tool that deletes or changes anything (docs/mcp.md).
+- `GET /api/transcripts/{id}` returns a transcript's ids, language and segment
+  count.
 - Model Manager filters: search by name, id or source, and filter by task,
   language, "runs on" (GPU-accelerated or CPU only), download size, license and
   installed state, with an "N of M models" count and a clear action. Sort by

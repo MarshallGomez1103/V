@@ -325,6 +325,16 @@ def test_create_then_complete_and_read_segments(tmp_path: Path) -> None:
             {"start_ms": 100, "end_ms": 250, "text": "la", "speaker_id": None},
         ]
 
+        status, summary = harness.request("GET", f"/api/transcripts/{transcript_id}")
+        assert status == 200
+        assert summary == {
+            "id": transcript_id,
+            "project_id": str(harness.project.id),
+            "media_asset_id": created["media_asset_id"],
+            "language": summary["language"],
+            "segment_count": 1,
+        }
+
         status, conflict = harness.request("POST", f"/api/jobs/{job_id}/cancel")
         assert status == 409
         assert _detail(conflict)["code"] == "job_terminal"
@@ -366,6 +376,8 @@ def test_create_errors_follow_contract(tmp_path: Path) -> None:
         status, body = harness.request("POST", f"/api/jobs/{uuid4()}/cancel")
         assert (status, _detail(body)["code"]) == (404, "job_not_found")
         status, body = harness.request("GET", f"/api/transcripts/{uuid4()}/segments")
+        assert (status, _detail(body)["code"]) == (404, "transcript_not_found")
+        status, body = harness.request("GET", f"/api/transcripts/{uuid4()}")
         assert (status, _detail(body)["code"]) == (404, "transcript_not_found")
     finally:
         harness.close()

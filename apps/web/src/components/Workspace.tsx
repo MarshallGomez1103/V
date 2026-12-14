@@ -38,6 +38,7 @@ import { SegmentList } from './SegmentList'
 import { SegmentSpeakerSelect } from './SegmentSpeakerSelect'
 import { SpeakerTimeline } from './SpeakerTimeline'
 import { SpeakersPanel } from './SpeakersPanel'
+import { VerificationPanel } from './VerificationPanel'
 import { WordText } from './WordText'
 
 const ExportDialog = lazy(() => import('./ExportDialog').then((m) => ({ default: m.ExportDialog })))
@@ -214,6 +215,13 @@ export function Workspace({
       setFocus((previous) => ({ segmentId, nonce: (previous?.nonce ?? 0) + 1 }))
     },
     [loadedSegments, seek],
+  )
+  const verifySegment = useCallback(
+    (segmentId: string | null, startMs: number) => {
+      if (segmentId === null) seek(startMs)
+      else focusSegment(segmentId, startMs)
+    },
+    [focusSegment, seek],
   )
   const reviewSegment = useCallback(
     (segment: TranscriptSegment) => {
@@ -496,6 +504,9 @@ export function Workspace({
           ) : null}
           {transcriptId ? (
             <ReviewQueue segments={loadedSegments} onSelect={reviewSegment} />
+          ) : null}
+          {transcriptId && completed ? (
+            <VerificationPanel key={transcriptId} transcriptId={transcriptId} onSelect={verifySegment} />
           ) : null}
         </div>
       </Column>

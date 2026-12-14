@@ -1,0 +1,92 @@
+@use '../styles/carbon' as *;
+
+.voz-verify__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-03;
+
+  > :first-child {
+    flex: 1 1 12rem;
+  }
+}
+
+.voz-verify__counts {
+  @include type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.voz-verify__rule {
+  @include type-style('heading-compact-01');
+
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 $spacing-02;
+}
+
+.voz-verify__count {
+  @include type-style('code-01');
+
+  color: $text-secondary;
+}
+
+.voz-verify__list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voz-verify__item {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: $spacing-02 $spacing-03;
+  align-items: baseline;
+  inline-size: 100%;
+  padding: $spacing-03 $spacing-04;
+  border: 0;
+  background: $layer-02;
+  color: inherit;
+  text-align: start;
+}
+
+button.voz-verify__item {
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-02;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.voz-verify__sev {
+  @include type-style('label-01');
+
+  padding-inline-start: $spacing-02;
+  border-inline-start: 3px solid $support-info;
+
+  &--warn {
+    border-color: $support-warning;
+  }
+
+  &--fail {
+    border-color: $support-error;
+  }
+}
+
+.voz-verify__time {
+  @include type-style('code-01');
+
+  color: $text-secondary;
+}
+
+.voz-verify__text {
+  @include type-style('body-compact-01');
+}

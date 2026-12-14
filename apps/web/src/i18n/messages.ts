@@ -12,6 +12,7 @@ import { speakHistory } from './messages/speakHistory'
 import { transcribe } from './messages/transcribe'
 import { project } from './messages/project'
 import { trim } from './messages/trim'
+import { verification } from './messages/verification'
 import { workspace } from './messages/workspace'
 
 /** Cada mensaje es [español, inglés]; `{nombre}` marca una variable. */
@@ -33,6 +34,7 @@ export const MESSAGES = {
   ...speak,
   ...speakHistory,
   ...live,
+  ...verification,
   ...errors,
 } as const
 

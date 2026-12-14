@@ -664,7 +664,7 @@ Design: [ADR-0012](docs/adr/0012-project-folders.md),
 [ADR-0013](docs/adr/0013-model-catalog-filters.md) and
 [ADR-0014](docs/adr/0014-mcp-and-transcript-verification.md). ADR-0013 is
 **Accepted** and implemented (S19.03–S19.04); ADR-0014 is **Accepted**, with
-verification implemented (S19.05) and the MCP server pending; ADR-0012 is
+verification (S19.05) and the MCP server (S19.07) implemented; ADR-0012 is
 **Proposed**.
 
 - [x] **S19.01** Add nested folders inside a project: domain, migration with a backup before migrating, and API. Delivered as subfolders of library folders ([ADR-0016](docs/adr/0016-library-folders.md), migration `0013_library_subfolders`).
@@ -672,8 +672,8 @@ verification implemented (S19.05) and the MCP server pending; ADR-0012 is
 - [x] **S19.03** Expose catalog metadata (languages, size, device, license) from `GET /api/models`.
 - [x] **S19.04** Add search and filters to the Model Manager without calling any model "best" without measurement.
 - [x] **S19.05** Verify a transcript against versioned JSON policies with deterministic checks, through the API; the transcript text is never rewritten.
-- [ ] **S19.06** Show verification results and findings in the interface.
-- [ ] **S19.07** Serve an MCP server over stdio with `v mcp` for coding assistants.
+- [x] **S19.06** Show verification results and findings in the interface.
+- [x] **S19.07** Serve an MCP server over stdio with `v mcp` for coding assistants ([docs/mcp.md](docs/mcp.md)); `list_folders` waits for S19.01.
 - [ ] **S19.08** Review path escapes, token handling and cloud consent for folders, verification and MCP, with tests.
 
 **Exit criterion:** recordings can be organized, a transcript can be checked
