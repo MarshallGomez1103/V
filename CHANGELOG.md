@@ -110,6 +110,10 @@ former product name VOZ where they describe it.
   deleted until they are removed from it.
 - PyAV is locked at 18.1.1: 18.1.0 was withdrawn for a double free when
   decoding audio with custom channel layouts.
+- Speak: with no voice chosen yet, V picks a ready model made only for the
+  interface language before a multilingual one, so Spanish starts on Piper
+  instead of Kokoro, whose own voice list warns that its non-English voices
+  may be thin. A voice you chose stays chosen.
 
 ## [0.2.0] - 2026-11-11
 
