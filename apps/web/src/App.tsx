@@ -10,6 +10,7 @@ import { OrganizedLibrary } from './components/OrganizedLibrary'
 import type { ImportResult } from './components/NewProjectCard'
 import { ServerBanner } from './components/ServerBanner'
 import { useLibrary } from './hooks/useLibrary'
+import { useRecordingFolder } from './hooks/useRecordingFolder'
 import { useRoute } from './hooks/useRoute'
 import { useServerStatus } from './hooks/useServerStatus'
 import { useI18n } from './i18n/i18n'
@@ -55,10 +56,14 @@ const PAGE_KEYS: Record<PageName, { title: MessageKey; description: MessageKey }
 /** Header of the transcribe screen for a recording already in the library: the way back and its name. */
 function RecordingHeader({ imported }: { imported: ImportResult }) {
   const { t } = useI18n()
+  const folder = useRecordingFolder(imported.media.media_asset_id)
   return (
     <header className="voz-page__header">
       <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
         <BreadcrumbItem href="#/">{t('work.crumb.home')}</BreadcrumbItem>
+        {folder === null ? null : (
+          <BreadcrumbItem href={'#/f/' + encodeURIComponent(folder.id)}>{folder.name}</BreadcrumbItem>
+        )}
         <BreadcrumbItem isCurrentPage>{imported.media.filename}</BreadcrumbItem>
       </Breadcrumb>
       <h1 className="voz-page__title voz-page__title--wrap">{t('page.transcribir.one', { name: imported.media.filename })}</h1>

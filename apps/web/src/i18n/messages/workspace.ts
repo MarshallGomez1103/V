@@ -148,7 +148,7 @@ export const workspace = {
   ],
 
   // Archivo y propiedades
-  'media.description': ['Proyecto {project}', 'Project {project}'],
+  'media.folder': ['Carpeta {name}', 'Folder {name}'],
   'media.change': ['Cambiar grabación', 'Change recording'],
   'media.duration': ['Duración', 'Duration'],
   'media.type': ['Tipo', 'Type'],
@@ -174,7 +174,7 @@ export const workspace = {
     'What this transcript was made with.',
   ],
   'props.file': ['Archivo', 'File'],
-  'props.project': ['Proyecto', 'Project'],
+  'props.folder': ['Carpeta', 'Folder'],
   'props.language': ['Idioma', 'Language'],
   'props.language.auto': ['Autodetectado', 'Auto-detected'],
   'props.quality': ['Calidad', 'Quality'],

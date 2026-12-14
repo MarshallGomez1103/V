@@ -12,12 +12,12 @@ import {
 import { cancelJob, messageForFailure, PROCESSABLE_STATES } from '../api/jobs'
 import type { JobView, TranscriptSegment } from '../api/jobs'
 import type { LibraryItem } from '../api/library'
-import { fetchOrganizedLibrary, type LibraryFolder } from '../api/organizedLibrary'
 import { fetchRecordings, type Recording } from '../api/recordings'
 import type { LibraryState } from '../hooks/useLibrary'
 import { listSpeakers, rediarize, type RediarizeRequest, type Speaker } from '../api/speakers'
 import { useJobEvents } from '../hooks/useJobEvents'
 import { useJobPreview } from '../hooks/useJobPreview'
+import { useRecordingFolder } from '../hooks/useRecordingFolder'
 import { useSegmentDrafts } from '../hooks/useSegmentDrafts'
 import { useSeek } from '../hooks/useSeek'
 import { useI18n } from '../i18n/i18n'
@@ -123,24 +123,11 @@ export function Workspace({
   // La duración de una grabación abierta sin medir la mide la forma de onda.
   const [measured, setMeasured] = useState<{ id: string; ms: number } | null>(null)
   const [resolvedRecording, setResolvedRecording] = useState<{ projectId: string; recording: Recording } | null>(null)
-  const [location, setLocation] = useState<{ mediaId: string; folder: LibraryFolder | null } | null>(null)
   const projectId = job?.project_id
   const mediaId = job?.media_asset_id
   const libraryItems = library.phase === 'ready' ? library.items : undefined
   const knownMedia = libraryItems?.find((item) => item.project_id === projectId)?.media
-  useEffect(() => {
-    if (!mediaId) return
-    const controller = new AbortController()
-    void fetchOrganizedLibrary(controller.signal)
-      .then((snapshot) => {
-        const item = snapshot.recordings.find((candidate) => candidate.media_asset_id === mediaId)
-        if (!item || controller.signal.aborted) return
-        const folder = snapshot.folders.find((candidate) => candidate.id === item.folder_id) ?? null
-        setLocation({ mediaId, folder })
-      })
-      .catch(() => undefined)
-    return () => { controller.abort() }
-  }, [mediaId])
+  const folder = useRecordingFolder(mediaId)
   useEffect(() => {
     if (!projectId || !mediaId || seed?.media.media_asset_id === mediaId || knownMedia?.media_asset_id === mediaId) {
       return
@@ -363,9 +350,9 @@ export function Workspace({
         <div className="voz-crumbs">
           <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
             <BreadcrumbItem href="#/">{t('work.crumb.home')}</BreadcrumbItem>
-            {location?.mediaId === imported.media.media_asset_id && location.folder !== null ? (
-              <BreadcrumbItem href={'#/f/' + encodeURIComponent(location.folder.id)}>
-                {location.folder.name}
+            {folder !== null ? (
+              <BreadcrumbItem href={'#/f/' + encodeURIComponent(folder.id)}>
+                {folder.name}
               </BreadcrumbItem>
             ) : null}
             <BreadcrumbItem isCurrentPage>{imported.media.filename}</BreadcrumbItem>
@@ -441,6 +428,7 @@ export function Workspace({
           ) : null}
           <MediaPanel
             imported={imported}
+            folderName={folder?.name ?? null}
             titleId="audio-title"
             title={t('work.playback.title')}
             seekToMs={seekToMs}
@@ -470,6 +458,7 @@ export function Workspace({
         <div className="voz-workspace">
           <PropertiesPanel
             imported={imported}
+            folderName={folder?.name ?? null}
             job={job}
             tools={
               transcriptId && completed ? (

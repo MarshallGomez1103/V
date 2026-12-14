@@ -23,13 +23,9 @@ describe('folder wording', () => {
     expect(en).not.toMatch(/project/i)
   })
 
-  // The transcript workspace still names the server-side project a recording belongs to: a loose audio's own
-  // project is not a folder, so those two labels wait for a wording of their own.
-  const PROJECT_LABELS = new Set(['media.description', 'props.project'])
-
-  it('says folder or audio everywhere else, never project', () => {
+  it('says folder or audio everywhere, never project', () => {
     const offenders = Object.entries(MESSAGES)
-      .filter(([key, [es, en]]) => !PROJECT_LABELS.has(key) && (/proyecto/i.test(es) || /project/i.test(en)))
+      .filter(([, [es, en]]) => /proyecto/i.test(es) || /project/i.test(en))
       .map(([key]) => key)
     expect(offenders).toEqual([])
   })

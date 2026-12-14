@@ -58,6 +58,10 @@ former product name VOZ where they describe it.
 - The single-audio import screen, the glossary and the error messages no
   longer say "project": the import asks for the audio's name and its button
   reads "Importar audio".
+- The transcript screen names the folder that holds the audio ("Carpeta
+  Analítica") in the player and the properties, and shows none for a loose
+  audio, instead of the recording's internal project. Transcribing an audio
+  of a folder keeps that folder in the way back.
 
 ### Changed
 

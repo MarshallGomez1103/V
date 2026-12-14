@@ -177,7 +177,7 @@ function installApi(): Api {
             duration_ms: state.looseDurationMs,
             project_name: PROJECT.name,
             created_at: PROJECT.created_at,
-            folder_id: null,
+            folder_id: state.folderId,
             latest_job: null,
           }] : [] }))
         }
@@ -570,6 +570,8 @@ describe('abrir lo guardado', () => {
     stream?.emit('job', job('COMPLETED', { progress: 1, transcript_id: 't1' }))
     const list = await screen.findByRole('region', { name: 'Lista de segmentos' })
     expect(within(list).getByText('Hoy vemos el servicio.')).toBeDefined()
+    // A loose recording has no folder: neither the player nor the properties invent one.
+    expect(screen.queryByText(/^(Carpeta|Proyecto)\b/)).toBeNull()
     // El nombre sale de la biblioteca, no del archivo.
     expect(screen.getByRole('heading', { name: 'Reproducción' })).toBeDefined()
 
@@ -736,6 +738,20 @@ describe('abrir lo guardado', () => {
     expect(screen.getAllByRole('button', { name: 'Nueva carpeta', hidden: true })).toHaveLength(1)
   })
 
+  it('Transcribir inside a folder keeps the folder in the way back', async () => {
+    api.state.looseRecording = true
+    api.state.folders = [{ id: 'folder-1', name: 'Analítica', upload_project_id: 'p2' }]
+    api.state.folderId = 'folder-1'
+    window.location.hash = '#/f/folder-1'
+    render(<App />)
+
+    fireEvent.click(await screen.findByLabelText('Transcribir clase.wav'))
+    expect(window.location.hash).toBe('#/nueva')
+    const crumbs = screen.getByRole('navigation', { name: 'Ruta de navegación' })
+    const back = await within(crumbs).findByRole('link', { name: 'Analítica' })
+    expect(back.getAttribute('href')).toBe('#/f/folder-1')
+  })
+
   it('abre una carpeta por URL y vuelve a ella desde la transcripción', async () => {
     api.state.jobs = [job('COMPLETED', { progress: 1, transcript_id: 't1' })]
     api.state.folders = [{ id: 'folder-1', name: 'Analítica', upload_project_id: 'p2' }]
@@ -748,6 +764,10 @@ describe('abrir lo guardado', () => {
     expect(window.location.hash).toBe('#/t/job-1')
     const breadcrumb = await screen.findByRole('link', { name: 'Analítica' })
     expect(breadcrumb.getAttribute('href')).toBe('#/f/folder-1')
+    // The player and the properties name the folder, not the recording's server-side project.
+    expect(screen.getByText('Carpeta Analítica')).toBeDefined()
+    expect(screen.getByText('Carpeta', { selector: 'dt' })).toBeDefined()
+    expect(screen.queryByText(/proyecto/i)).toBeNull()
     fireEvent.click(breadcrumb)
     expect(await screen.findByRole('button', { name: 'Abrir transcripción de clase.wav' })).toBeDefined()
     expect(window.location.hash).toBe('#/f/folder-1')
