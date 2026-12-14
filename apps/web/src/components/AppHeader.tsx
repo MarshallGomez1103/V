@@ -17,6 +17,7 @@ import { useI18n } from '../i18n/i18n'
 import { HOME, isCurrent, NAV_ITEMS, routeToHash, type Route } from '../lib/navigation'
 import { LanguageMenu, SettingsMenu } from './HeaderMenus'
 import { ShutdownAction } from './ShutdownAction'
+import { UpdateAction } from './UpdateAction'
 import './AppHeader.scss'
 
 interface AppHeaderProps {
@@ -98,6 +99,13 @@ export function AppHeader({
       <HeaderGlobalBar>
         <LanguageMenu />
         <SettingsMenu />
+        <UpdateAction
+          jobActive={jobActive}
+          uploadActive={uploadActive}
+          onClosed={() => {
+            onClosed?.()
+          }}
+        />
         <ShutdownAction
           jobActive={jobActive}
           uploadActive={uploadActive}
