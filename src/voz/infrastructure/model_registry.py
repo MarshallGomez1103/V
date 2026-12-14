@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from voz.application.model_manager import ModelStore
+from voz.application.model_manager import ModelStore, PublishedFigure
 from voz.application.ports.model_installation import (
     CancelCheck,
     ModelFile,
@@ -20,7 +20,10 @@ from voz.application.ports.model_installation import (
     ProgressCallback,
 )
 from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
-from voz.infrastructure.asr.catalog import faster_whisper_catalog
+from voz.infrastructure.asr.catalog import (
+    WHISPER_PUBLISHED_QUALITY,
+    faster_whisper_catalog,
+)
 from voz.infrastructure.asr.whisper_cpp_catalog import whisper_cpp_catalog
 from voz.infrastructure.diarization.models import (
     EMBEDDING_MODEL,
@@ -105,6 +108,10 @@ class ManagedModel:
     kind: str = "asr"  # asr | diarization | tts
     requires: str | None = None
     runtime_available: bool = True
+    languages: tuple[str, ...] = ()
+    license_id: str | None = None
+    ram_bytes: int | None = None
+    published_quality: tuple[PublishedFigure, ...] = ()
 
 
 class ManagedModelCatalog:
@@ -131,7 +138,16 @@ class ManagedModelCatalog:
 
     def entries(self) -> tuple[ManagedModel, ...]:
         models = [
-            ManagedModel(e.descriptor, e.files, e.license, e.multilingual)
+            ManagedModel(
+                e.descriptor,
+                e.files,
+                e.license,
+                e.multilingual,
+                license_id="MIT",
+                published_quality=WHISPER_PUBLISHED_QUALITY.get(
+                    e.descriptor.model_id, ()
+                ),
+            )
             for e in faster_whisper_catalog()
         ]
         if self._whisper_cpp_available():
@@ -142,6 +158,7 @@ class ManagedModelCatalog:
                     e.license,
                     e.multilingual,
                     requires=WHISPER_CPP_REQUIRES,
+                    license_id="MIT",
                 )
                 for e in whisper_cpp_catalog()
             )
@@ -174,6 +191,8 @@ class ManagedModelCatalog:
                     kind="tts",
                     requires=TTS_REQUIRES,
                     runtime_available=runtime_available,
+                    languages=tuple(e.languages),
+                    ram_bytes=e.ram_bytes,
                 )
                 for e in self._tts_models
             )

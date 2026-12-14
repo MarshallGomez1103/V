@@ -303,3 +303,38 @@ def test_routing_store_without_a_tts_store_reports_tts_as_unavailable(
     with pytest.raises(ModelInstallationError) as caught:
         store.download(descriptor, ())
     assert caught.value.code is ModelInstallationFailureCode.NOT_INSTALLED
+
+
+def test_published_figures_have_a_primary_source_and_skip_unsourced_models() -> None:
+    entries = {
+        model_key(e.descriptor): e for e in catalog(cpp=True, tts=True).entries()
+    }
+    figures = {key: e.published_quality for key, e in entries.items()}
+
+    assert [f.value for f in figures["faster-whisper:small"]] == [0.056]
+    assert figures["faster-whisper:turbo"] == ()
+    assert figures["faster-whisper:large-v3"] == ()
+    assert all(
+        f.metric == "wer"
+        and 0 < f.value < 1
+        and f.source_url.startswith("https://")
+        and (f.dataset, f.language) == ("FLEURS", "es")
+        and f.note
+        for found in figures.values()
+        for f in found
+    )
+    assert not [
+        key for key, found in figures.items() if found and "faster-whisper" not in key
+    ]
+
+
+def test_catalog_facts_come_from_each_family() -> None:
+    entries = catalog(cpp=True, tts=True).entries()
+    whisper = [e for e in entries if e.descriptor.provider_id == "faster-whisper"]
+    tts = [e for e in entries if e.kind == "tts"]
+
+    assert {e.license_id for e in whisper} == {"MIT"}
+    assert all(e.languages == () and e.multilingual for e in whisper)
+    by_id = {e.descriptor.model_id: e for e in tts}
+    assert by_id["piper-es_MX-ald-medium"].languages == ("es",)
+    assert all(e.ram_bytes is not None and e.license_id is None for e in tts)

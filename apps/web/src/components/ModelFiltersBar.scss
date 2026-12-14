@@ -1,0 +1,30 @@
+@use '../styles/carbon' as *;
+
+.voz-model-filters {
+  display: grid;
+  gap: $spacing-04;
+  padding: $spacing-04;
+  border: 1px solid $border-subtle-01;
+  background: $layer-01;
+}
+
+.voz-model-filters__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: $spacing-04;
+  align-items: end;
+}
+
+.voz-model-filters__row--end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-05;
+  align-items: center;
+}
+
+.voz-model-filters__count {
+  @include type-style('body-compact-01');
+
+  margin: 0;
+  color: $text-secondary;
+}

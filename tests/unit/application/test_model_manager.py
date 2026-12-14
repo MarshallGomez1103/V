@@ -13,6 +13,7 @@ import pytest
 from voz.application.model_manager import (
     ListModels,
     ModelManagementError,
+    PublishedFigure,
     RemoveModel,
 )
 from voz.application.ports.diarization import DiarizationOptions
@@ -68,6 +69,10 @@ class Entry:
     kind: str = "asr"
     requires: str | None = None
     runtime_available: bool = True
+    languages: tuple[str, ...] = ()
+    license_id: str | None = None
+    ram_bytes: int | None = None
+    published_quality: tuple[PublishedFigure, ...] = ()
 
 
 TINY = descriptor("tiny", "a" * 40)
@@ -508,3 +513,28 @@ def test_asr_removal_is_not_blocked_by_an_active_synthesis() -> None:
     ).execute("tiny", "tiny")
 
     assert result.model_id == "tiny"
+
+
+def test_list_exposes_device_languages_license_id_and_published_figures() -> None:
+    figure = PublishedFigure("wer", 0.05, "FLEURS", "es", "https://example.org", "x")
+    voice = ModelDescriptor(
+        provider_id="sherpa-onnx-tts",
+        model_id="voice",
+        display_name="Voice",
+        capabilities=frozenset({ModelCapability.SYNTHESIS}),
+    )
+
+    class Facts:
+        def entries(self) -> tuple[Entry, ...]:
+            return (
+                Entry(TINY, (Item(1),), license_id="MIT", published_quality=(figure,)),
+                Entry(voice, (Item(1),), kind="tts", languages=("es",), ram_bytes=9),
+            )
+
+    tiny, tts = ListModels(Facts(), Store()).execute().models
+    assert (tiny.device, tiny.license_id, tiny.published_quality) == (
+        "gpu_preferred",
+        "MIT",
+        (figure,),
+    )
+    assert (tts.device, tts.languages, tts.ram_bytes) == ("cpu_only", ("es",), 9)
