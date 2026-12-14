@@ -77,7 +77,7 @@ def test_raw_budget_excess_fails(bundle: Path, asset: str) -> None:
     [
         ("index-test.js", 400 * 1024),
         ("index-test.css", 700 * 1024),
-        ("ModelManager-test.js", 32 * 1024),
+        ("ModelManager-test.js", 36 * 1024),
     ],
 )
 def test_raw_budget_limit_is_inclusive(bundle: Path, asset: str, limit: int) -> None:

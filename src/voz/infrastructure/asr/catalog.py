@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from voz.application.model_manager import PublishedFigure
 from voz.application.ports.model_installation import ModelFile
 from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.processing_profile import (
@@ -78,6 +79,29 @@ class CatalogEntry:
     def __post_init__(self) -> None:
         if self.descriptor.provenance is None:
             raise ValueError("catalog entries require a pinned source and revision")
+
+
+_WHISPER_PAPER = "https://arxiv.org/abs/2212.04356"
+_UPSTREAM_NOTE = (
+    "Upstream Whisper model, Whisper paper table 13 (normalized text). "
+    "V runs a CTranslate2 conversion, so its results may differ."
+)
+
+
+def _fleurs_es(value: float) -> tuple[PublishedFigure, ...]:
+    return (
+        PublishedFigure("wer", value, "FLEURS", "es", _WHISPER_PAPER, _UPSTREAM_NOTE),
+    )
+
+
+# Only figures read in a primary source (ADR-0013). large-v3 and turbo have
+# none: the paper predates them and no primary source gives one for Spanish.
+WHISPER_PUBLISHED_QUALITY: dict[str, tuple[PublishedFigure, ...]] = {
+    "tiny": _fleurs_es(0.159),
+    "base": _fleurs_es(0.099),
+    "small": _fleurs_es(0.056),
+    "medium": _fleurs_es(0.036),
+}
 
 
 def _files(
