@@ -11,6 +11,13 @@
   margin-block: 0 $spacing-04;
 }
 
+.voz-organized__status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-03;
+}
+
 .voz-organized__status {
   margin: 0;
   color: $text-secondary;

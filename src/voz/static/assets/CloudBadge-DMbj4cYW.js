@@ -1,1 +1,0 @@
-import{Ct as e}from"./i18n-B4KLrPzD.js";import{tt as t}from"./index-5EX_ropb.js";import{n}from"./Hint-CB8QbRbD.js";var r=e();function i({plain:e=!1}){return(0,r.jsx)(t,{type:`magenta`,size:`sm`,children:(0,r.jsx)(n,{definition:`term.cloud.def`,plain:e,children:`CLOUD`})})}export{i as t};

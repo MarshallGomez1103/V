@@ -29,6 +29,7 @@ from voz.infrastructure.persistence.schema import (
     media_assets,
     project_glossaries,
     projects,
+    recording_trash,
     transcription_job_selections,
     transcription_jobs,
     transcripts,
@@ -91,6 +92,12 @@ class SqliteLibraryFolders:
                         library_folder_assignments,
                         library_folder_assignments.c.media_asset_id
                         == media_assets.c.id,
+                    )
+                    # Recordings in the trash are hidden until restored.
+                    .where(
+                        media_assets.c.id.not_in(
+                            select(recording_trash.c.media_asset_id)
+                        )
                     )
                     .order_by(media_assets.c.created_at, media_assets.c.id)
                 )

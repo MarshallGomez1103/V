@@ -998,13 +998,18 @@ it('shows projects that are not folders as cards beside the folder projects and 
   expect(onOpenProject).toHaveBeenCalledWith('p-old', null, null)
 })
 
-it('shows a recording transcribed on its own once, as a loose row that can be deleted, not also as a card', async () => {
+it('shows a recording transcribed on its own once, as a loose row that can go to the trash and come back', async () => {
   const onReloadProjects = vi.fn()
-  const calls: { url: string; method: string; action: string | null }[] = []
-  let current: OrganizedRecording[] = [{ ...recordings[0]!, project_id: 'p-old' }, recordings[1]!]
+  const calls: { url: string; body: unknown }[] = []
+  const all: OrganizedRecording[] = [{ ...recordings[0]!, project_id: 'p-old' }, recordings[1]!]
+  let current = all
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
-    calls.push({ url, method: init?.method ?? 'GET', action: new Headers(init?.headers).get('X-VOZ-Action') })
-    if (init?.method === 'DELETE') { current = current.filter((item) => item.project_id !== 'p-old'); return Promise.resolve(new Response(null, { status: 204 })) }
+    if (init?.method === 'POST') {
+      const body = JSON.parse(init.body as string) as { media_asset_ids: string[] }
+      calls.push({ url, body })
+      current = url.endsWith('/restore') ? all : current.filter((item) => !body.media_asset_ids.includes(item.media_asset_id))
+      return Promise.resolve(json(url.endsWith('/restore') ? { restored: 1 } : { trashed: 1 }))
+    }
     return Promise.resolve(json({ folders, recordings: current }))
   }))
   render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onReloadProjects={onReloadProjects} projects={readyProjects(legacy('p-old', 'uno'), legacy('p2', 'dos'))} />)
@@ -1012,23 +1017,44 @@ it('shows a recording transcribed on its own once, as a loose row that can be de
   expect(within(table).getByText('uno.wav')).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Abrir carpeta uno' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Abrir carpeta dos' })).toBeNull()
-  await pickMenuItem('Más acciones para uno.wav', 'Eliminar audio')
-  const dialog = await screen.findByRole('dialog', { name: 'Eliminar «uno.wav»' })
-  expect(within(dialog).getByText(/Tu archivo original, el que elegiste desde tu equipo, no se toca/)).toBeDefined()
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar audio' }))
+  // Moving to the trash asks nothing: nothing is lost until the trash is emptied.
+  await pickMenuItem('Más acciones para uno.wav', 'Mover a la papelera')
   await waitFor(() => expect(screen.queryByText('uno.wav')).toBeNull())
-  expect(calls.filter((call) => call.method === 'DELETE')).toEqual([{ url: '/api/projects/p-old', method: 'DELETE', action: 'delete-project' }])
+  expect(screen.getByText('1 audio movido a la papelera')).toBeDefined()
+  expect(calls).toEqual([{ url: '/api/library/trash', body: { media_asset_ids: [recordings[0]!.media_asset_id] } }])
   expect(onReloadProjects).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+  await screen.findByText('uno.wav')
+  expect(calls[1]).toEqual({ url: '/api/library/trash/restore', body: { media_asset_ids: [recordings[0]!.media_asset_id] } })
+  expect(screen.getByText('1 audio restaurado')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
 })
 
-it('offers no delete on a loose recording that shares its project or sits in a project', async () => {
-  const shared: OrganizedRecording[] = [{ ...recordings[0]!, project_id: 'p-old' }, { ...recordings[1]!, project_id: 'p-old', folder_id: 'f1' }]
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings: shared }))))
-  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} onTranscribe={vi.fn()} />)
+it('moves the ticked recordings to the trash from the selection bar and links to the trash', async () => {
+  const posts: unknown[] = []
+  vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') { posts.push(JSON.parse(init.body as string)); return Promise.resolve(json({ trashed: 2 })) }
+    return Promise.resolve(json({ folders, recordings: posts.length > 0 ? [] : recordings.map((item) => ({ ...item, folder_id: null })) }))
+  }))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
+  expect((await screen.findByRole('link', { name: 'Abrir la papelera' })).getAttribute('href')).toBe('#/papelera')
+  const table = await screen.findByRole('table', { name: 'Audios sueltos' })
+  fireEvent.click(within(table).getByRole('checkbox', { name: /uno\.wav/ }))
+  fireEvent.click(within(table).getByRole('checkbox', { name: /dos\.wav/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mover 2 audios a la papelera' }))
+  await screen.findByText('2 audios movidos a la papelera')
+  expect(posts).toEqual([{ media_asset_ids: [recordings[0]!.media_asset_id, recordings[1]!.media_asset_id] }])
+})
+
+it('says why a recording could not go to the trash', async () => {
+  vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => init?.method === 'POST'
+    ? Promise.resolve(new Response(JSON.stringify({ detail: { code: 'recording_busy', message: 'busy' } }), { status: 409 }))
+    : Promise.resolve(json({ folders, recordings: [{ ...recordings[0]!, folder_id: null }] }))))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
   await screen.findByRole('table', { name: 'Audios sueltos' })
-  // uno.wav has no transcript and nothing else to do: its row has only Transcribir.
-  expect(screen.getByRole('button', { name: 'Transcribir uno.wav' })).toBeDefined()
-  expect(screen.queryByRole('button', { name: 'Más acciones para uno.wav' })).toBeNull()
+  await pickMenuItem('Más acciones para uno.wav', 'Mover a la papelera')
+  expect(await screen.findByText(/Un audio se está transcribiendo/)).toBeDefined()
+  expect(screen.getByText('uno.wav')).toBeDefined()
 })
 
 it('lists no non-folder project cards until the snapshot says which projects are folders', async () => {

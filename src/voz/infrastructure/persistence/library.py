@@ -14,6 +14,7 @@ from voz.domain.entities.transcription_job import TranscriptionJobState
 from voz.infrastructure.persistence.schema import (
     media_assets,
     projects,
+    recording_trash,
     segments,
     transcription_job_selections,
     transcription_jobs,
@@ -45,9 +46,13 @@ class SqliteLibraryReader:
             project_rows = connection.execute(select(projects)).mappings().all()
             asset_rows = (
                 connection.execute(
-                    select(media_assets).order_by(
-                        media_assets.c.created_at, media_assets.c.id
+                    select(media_assets)
+                    .where(
+                        media_assets.c.id.not_in(
+                            select(recording_trash.c.media_asset_id)
+                        )
                     )
+                    .order_by(media_assets.c.created_at, media_assets.c.id)
                 )
                 .mappings()
                 .all()
