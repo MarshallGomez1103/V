@@ -1,0 +1,1 @@
+import{a as e,i as t}from"./i18n-AtiI5PcI.js";function n(n){return n===null?t(`job.fail.generic`):e(`job.fail.`,n,`job.fail.code`)}export{n as t};
