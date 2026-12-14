@@ -91,8 +91,17 @@ async def _get(
         for name, value in (headers or {}).items()
     ]
     messages: list[Message] = []
+    requested = False
+    never = asyncio.Event()
 
     async def receive() -> Message:
+        # Like a real ASGI server: the body once, then nothing until the client
+        # leaves. Starlette 1.x listens for a disconnect while streaming a file,
+        # so answering http.request forever would spin instead of waiting.
+        nonlocal requested
+        if requested:
+            await never.wait()
+        requested = True
         return {"type": "http.request", "body": b"", "more_body": False}
 
     async def send(message: Message) -> None:
