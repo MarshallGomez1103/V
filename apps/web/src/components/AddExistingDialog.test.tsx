@@ -43,14 +43,14 @@ it('shows where each recording is now and says that nothing is copied', () => {
 
 it('filters by file name ignoring accents and case', () => {
   const { dialog } = setup()
-  fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Buscar audio o proyecto' }), { target: { value: 'CANCION' } })
+  fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Buscar audio o carpeta' }), { target: { value: 'CANCION' } })
   expect(within(dialog).getByText('canción-uno.wav')).toBeDefined()
   expect(within(dialog).queryByText('reunión.wav')).toBeNull()
 })
 
 it('filters by current folder name and reports an empty search', () => {
   const { dialog } = setup()
-  const search = within(dialog).getByRole('searchbox', { name: 'Buscar audio o proyecto' })
+  const search = within(dialog).getByRole('searchbox', { name: 'Buscar audio o carpeta' })
   fireEvent.change(search, { target: { value: 'entrevistas' } })
   expect(within(dialog).getByText('entrevista-uno.wav')).toBeDefined()
   expect(within(dialog).queryByText('reunión.wav')).toBeNull()
@@ -60,7 +60,7 @@ it('filters by current folder name and reports an empty search', () => {
 
 it('select all only selects the rows that match the search', () => {
   const { dialog, onConfirm } = setup()
-  fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Buscar audio o proyecto' }), { target: { value: 'reunion' } })
+  fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Buscar audio o carpeta' }), { target: { value: 'reunion' } })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar todos los visibles' }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar 1 audio' }))
   expect(onConfirm).toHaveBeenCalledWith(['m2'])
@@ -82,7 +82,7 @@ it('keeps a selection made before filtering and counts it in the button', () => 
   const { dialog, onConfirm } = setup()
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar canción-uno.wav' }))
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Seleccionar reunión.wav' }))
-  fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Buscar audio o proyecto' }), { target: { value: 'reunion' } })
+  fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Buscar audio o carpeta' }), { target: { value: 'reunion' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Agregar 2 audios' }))
   expect(onConfirm).toHaveBeenCalledWith(['m1', 'm2'])
 })

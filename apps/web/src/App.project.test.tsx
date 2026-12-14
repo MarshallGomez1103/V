@@ -57,7 +57,7 @@ describe('App · proyecto', () => {
     const calls = stubApi()
     render(<App />)
 
-    expect(await screen.findByRole('table', { name: 'Audios del proyecto' })).toBeDefined()
+    expect(await screen.findByRole('table', { name: 'Audios de la carpeta' })).toBeDefined()
     expect(await screen.findByRole('heading', { level: 1, name: 'Clase' })).toBeDefined()
     expect(calls('/api/projects/p1/recordings')).toBe(1)
   })
@@ -67,7 +67,7 @@ describe('App · proyecto', () => {
     const calls = stubApi()
     render(<App />)
 
-    expect(await screen.findByRole('table', { name: 'Audios del proyecto' })).toBeDefined()
+    expect(await screen.findByRole('table', { name: 'Audios de la carpeta' })).toBeDefined()
     const before = calls('/api/library')
 
     act(() => {
@@ -78,7 +78,7 @@ describe('App · proyecto', () => {
     await vi.waitFor(() => {
       expect(calls('/api/library')).toBeGreaterThan(before)
     })
-    expect(screen.queryByRole('table', { name: 'Audios del proyecto' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Audios de la carpeta' })).toBeNull()
   })
 
   it('«Transcribir» en la tabla del proyecto abre la pantalla de recorte con esa grabación', async () => {

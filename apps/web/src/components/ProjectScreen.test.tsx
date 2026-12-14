@@ -130,13 +130,13 @@ describe('ProjectScreen trim', () => {
     stubRecordings([json({ recordings: rows })])
     const onTranscribe = vi.fn()
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} onTranscribe={onTranscribe} />)
-    await screen.findByRole('table', { name: 'Audios del proyecto' })
+    await screen.findByRole('table', { name: 'Audios de la carpeta' })
     // The transcribed one opens; it can be transcribed again from its menu.
     expect(screen.getAllByRole('button', { name: /^Transcribir [ab]\.wav$/ })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Abrir transcripción de b.wav' })).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Transcribir a.wav' }))
     expect(onTranscribe).toHaveBeenCalledWith({
-      project: { id: 'p1', name: 'Proyecto', created_at: '2026-11-01T10:00:00Z' },
+      project: { id: 'p1', name: 'Carpeta', created_at: '2026-11-01T10:00:00Z' },
       media: { media_asset_id: 'm-1', project_id: 'p1', filename: 'a.wav', media_type: 'audio', duration_ms: 125_000, sha256: '' },
     })
     await pickMenuItem('Más acciones para b.wav', 'Transcribir de nuevo')
@@ -147,7 +147,7 @@ describe('ProjectScreen trim', () => {
   it('shows the range chosen for a recording and warns that the queue does not use it', async () => {
     stubRecordings([json({ recordings: rows })])
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} onTranscribe={vi.fn()} trims={{ 'm-2': { startMs: 5000, endMs: 65_000 } }} />)
-    const table = await screen.findByRole('table', { name: 'Audios del proyecto' })
+    const table = await screen.findByRole('table', { name: 'Audios de la carpeta' })
     const [, first, second] = within(table).getAllByRole('row')
     expect(within(second as HTMLElement).getByText('Tramo 00:05–01:05')).toBeDefined()
     expect(within(first as HTMLElement).queryByText(/^Tramo /)).toBeNull()
@@ -157,14 +157,14 @@ describe('ProjectScreen trim', () => {
   it('has no Transcribir per row when nothing handles it', async () => {
     stubRecordings([json({ recordings: rows })])
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
-    await screen.findByRole('table', { name: 'Audios del proyecto' })
+    await screen.findByRole('table', { name: 'Audios de la carpeta' })
     expect(screen.queryByRole('button', { name: /^Transcribir [ab]\.wav$/ })).toBeNull()
   })
 
   it('transcribes only the ticked recordings, or all of them, through the project queue', async () => {
     const fetchMock = stubRecordings([json({ recordings: rows })])
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} onTranscribe={vi.fn()} />)
-    await screen.findByRole('table', { name: 'Audios del proyecto' })
+    await screen.findByRole('table', { name: 'Audios de la carpeta' })
     // The start panel stays closed until asked for.
     expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar a.wav' }))
@@ -173,7 +173,7 @@ describe('ProjectScreen trim', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByText('Transcribir 1 audio seleccionado')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Transcribir todos' }))
-    expect(await screen.findByText('Transcribir los audios de «Proyecto»')).toBeDefined()
+    expect(await screen.findByText('Transcribir los audios de «Carpeta»')).toBeDefined()
     expect((fetchMock.mock.calls as unknown as [string, RequestInit?][]).some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 })
@@ -182,7 +182,7 @@ describe('ProjectScreen', () => {
   it('permite regresar a la carpeta temática desde el proyecto propietario de un audio', async () => {
     stubRecordings([json({ recordings: [] })])
     render(<ProjectScreen projectId="p1" folderId="f1" onOpenJob={vi.fn()} />)
-    const link = await screen.findByRole('link', { name: 'Volver al proyecto' })
+    const link = await screen.findByRole('link', { name: 'Volver a la carpeta' })
     expect(link.getAttribute('href')).toBe('#/f/f1')
   })
   it('sube tres archivos soltados al mismo proyecto, uno tras otro', async () => {
@@ -218,7 +218,7 @@ describe('ProjectScreen', () => {
     await respond(third, 201, media('c.wav', 3))
 
     // Al terminar la cola la tabla se recarga con las tres grabaciones.
-    const table = await screen.findByRole('table', { name: 'Audios del proyecto' })
+    const table = await screen.findByRole('table', { name: 'Audios de la carpeta' })
     expect(within(table).getAllByRole('row')).toHaveLength(4)
     expect(recordingCalls(fetchMock)).toBe(2)
     expect(screen.queryByRole('progressbar')).toBeNull()
@@ -243,7 +243,7 @@ describe('ProjectScreen', () => {
     expect(third.headers['X-Voz-Filename']).toBe('c.wav')
     await respond(third, 201, media('c.wav', 3))
 
-    expect(await screen.findByRole('table', { name: 'Audios del proyecto' })).toBeDefined()
+    expect(await screen.findByRole('table', { name: 'Audios de la carpeta' })).toBeDefined()
     // El error por archivo se queda a la vista aunque la cola termine.
     expect(screen.getByText('No se pudo importar malo.txt')).toBeDefined()
   })
@@ -298,7 +298,7 @@ describe('ProjectScreen', () => {
     const onOpenJob = vi.fn()
     render(<ProjectScreen projectId="p1" onOpenJob={onOpenJob} />)
 
-    const table = await screen.findByRole('table', { name: 'Audios del proyecto' })
+    const table = await screen.findByRole('table', { name: 'Audios de la carpeta' })
     expect(within(table).getByText('2:05')).toBeDefined()
     expect(within(table).getByText('Transcripción completada')).toBeDefined()
     expect(within(table).getByText('Sin transcribir')).toBeDefined()
@@ -321,10 +321,10 @@ describe('ProjectScreen', () => {
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
 
     expect(await screen.findByText('No se pudieron consultar los audios')).toBeDefined()
-    expect(screen.getByText('El proyecto ya no existe.')).toBeDefined()
+    expect(screen.getByText('La carpeta ya no existe.')).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: /reintentar/i }))
-    expect(await screen.findByRole('table', { name: 'Audios del proyecto' })).toBeDefined()
+    expect(await screen.findByRole('table', { name: 'Audios de la carpeta' })).toBeDefined()
     expect(recordingCalls(fetchMock)).toBe(2)
   })
 
@@ -333,7 +333,7 @@ describe('ProjectScreen', () => {
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
     await screen.findByText(/todavía no hay audios/i)
 
-    expect(screen.queryByText('Transcribir el proyecto')).toBeNull()
+    expect(screen.queryByText('Transcribir la carpeta')).toBeNull()
     expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/transcription-queue'))).toBe(false)
   })
 
@@ -379,7 +379,7 @@ describe('ProjectScreen', () => {
     stubRecordings([json({ recordings: [] })])
     render(<ProjectScreen projectId="p1" onOpenJob={vi.fn()} />)
 
-    expect(await screen.findByText(/no recordings in this project/i)).toBeDefined()
+    expect(await screen.findByText(/no recordings in this folder/i)).toBeDefined()
     expect(screen.getByRole('button', { name: /drop your audio or video files here/i })).toBeDefined()
   })
 })

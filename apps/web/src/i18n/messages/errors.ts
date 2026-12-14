@@ -3,7 +3,7 @@ import type { Catalog } from '../messages'
 export const errors = {
   // Importación
   'err.upload.filename_invalid': ['El nombre del archivo no es válido.', 'The file name is not valid.'],
-  'err.upload.project_not_found': ['El proyecto ya no existe.', 'The project no longer exists.'],
+  'err.upload.project_not_found': ['La carpeta ya no existe.', 'The folder no longer exists.'],
   'err.upload.media_too_large': ['El archivo supera el tamaño permitido.', 'The file exceeds the allowed size.'],
   'err.upload.media_unsupported': [
     'FFmpeg no reconoce este archivo como audio o video.',
@@ -35,7 +35,7 @@ export const errors = {
     'El nombre del proyecto no es válido.',
     'The project name is not valid.',
   ],
-  'err.project.project_not_found': ['El proyecto ya no existe.', 'The project no longer exists.'],
+  'err.project.project_not_found': ['La carpeta ya no existe.', 'The folder no longer exists.'],
   'err.project.generic': [
     'No se pudo completar la operación con el proyecto.',
     'Could not complete the project operation.',
@@ -68,7 +68,7 @@ export const errors = {
   ],
 
   // Trabajos
-  'err.job.project_not_found': ['El proyecto ya no existe.', 'The project no longer exists.'],
+  'err.job.project_not_found': ['La carpeta ya no existe.', 'The folder no longer exists.'],
   'err.job.media_asset_not_found': [
     'La grabación ya no existe en el proyecto.',
     'The recording no longer exists in the project.',

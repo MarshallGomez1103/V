@@ -53,6 +53,8 @@ former product name VOZ where they describe it.
   breadcrumb back to Home.
 - The project screens say "audios" everywhere instead of mixing it with
   "grabaciones".
+- The library calls its groups folders ("carpetas") instead of projects, in
+  both Spanish and English.
 
 ### Changed
 

@@ -555,7 +555,7 @@ describe('ProjectQueue', () => {
     renderQueue()
 
     expect(await screen.findByText('No se pudo consultar la cola')).toBeDefined()
-    expect(screen.getByText('El proyecto ya no existe.')).toBeDefined()
+    expect(screen.getByText('La carpeta ya no existe.')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: /reintentar/i }))
     expect(await screen.findByRole('button', { name: 'Empezar' })).toBeDefined()
   })
