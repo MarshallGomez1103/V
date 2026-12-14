@@ -13,6 +13,9 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Retry from a finished transcription queue: «Reintentar N audios» opens the
+  start panel for the recordings that failed or were cancelled, and each such
+  row has its own «Reintentar», so another engine can be picked.
 - Subfolders in the library: a folder can hold folders up to five levels
   deep. `POST /api/library/folders` takes a `parent_id`, `PATCH` moves a folder
   with `parent_id`, and every folder in `GET /api/library/organized` reports its
