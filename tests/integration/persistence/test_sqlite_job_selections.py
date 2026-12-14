@@ -69,7 +69,7 @@ MODEL = ModelDescriptor(
 def _config(url: str) -> Config:
     config = Config(REPOSITORY_ROOT / "alembic.ini")
     config.set_main_option("script_location", str(REPOSITORY_ROOT / "migrations"))
-    config.set_main_option("sqlalchemy.url", url)
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     return config
 
 

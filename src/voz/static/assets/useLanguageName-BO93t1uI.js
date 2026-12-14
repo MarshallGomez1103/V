@@ -1,0 +1,1 @@
+import{o as e,r as t}from"./i18n-Bxkj7-vI.js";function n(){let{lang:n}=e(),r=null;try{r=new Intl.DisplayNames(t(n),{type:`language`})}catch{r=null}return e=>{try{return r?.of(e)??e}catch{return e}}}export{n as t};

@@ -1,14 +1,14 @@
 # ADR-0013: Model catalog metadata, filters and the meaning of "best model"
 
-- Status: Accepted (2026-12-14: sections 1 to 3 implemented; "measured on this
-  machine" and super transcription stay deferred)
+- Status: Accepted
 - Date: 2026-10-28
 - Owners: V maintainers
 - Scope: which facts about a model the catalog exposes, how the Model Manager
   filters and sorts by them, what V is allowed to call the "best" model, and
   whether combining several engines ("super transcription") is adopted. No model
   is added or downloaded by this ADR. Sections 1 to 3 are implemented
-  (`GET /api/models` fields and the Model Manager filters).
+  (`GET /api/models` fields and the Model Manager filters, 2026-12-14);
+  "measured on this machine" and super transcription stay deferred.
 - Related: [ADR-0004](0004-local-asr-and-recoverable-chunks.md) (explicit,
   pinned models), [ADR-0005](0005-transcription-providers.md) (providers),
   [ADR-0010](0010-voice-engines-and-tts.md) (engines, capabilities, licensing),

@@ -16,7 +16,7 @@ REPOSITORY_ROOT = Path(__file__).parents[3]
 def _migration_config(database_url: str) -> Config:
     config = Config(REPOSITORY_ROOT / "alembic.ini")
     config.set_main_option("script_location", str(REPOSITORY_ROOT / "migrations"))
-    config.set_main_option("sqlalchemy.url", database_url)
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     return config
 
 

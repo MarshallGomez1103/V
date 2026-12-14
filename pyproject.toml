@@ -60,6 +60,15 @@ dev = [
   "ruff>=0.9,<1",
 ]
 
+[tool.uv]
+# The launchers run `uv run` on these platforms, so every locked package must
+# ship a wheel for them; uv then skips releases that dropped one (for example
+# nvidia-cublas-cu12 12.9.3.13 has no Windows wheel).
+required-environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+
 # .gitignore excludes local data directories such as `models/`. Hatch could
 # apply it and silently drop tracked sources with matching directory names,
 # so VCS ignores are off and every artifact lists what it ships explicitly.
