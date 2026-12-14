@@ -23,6 +23,12 @@ former product name VOZ where they describe it.
   reports each finding with its segments. A built-in `default` policy works
   with no setup; others are saved under `/api/verification/policies`. The
   checks are deterministic and never change the transcript (ADR-0014).
+- `v mcp`: an MCP server over stdio so coding assistants such as Claude Code
+  can transcribe files from allowed folders with a running V, follow the job,
+  read the transcript and verify it. Loopback only, local models only, no
+  tool that deletes or changes anything (docs/mcp.md).
+- `GET /api/transcripts/{id}` returns a transcript's ids, language and segment
+  count.
 - Model Manager filters: search by name, id or source, and filter by task,
   language, "runs on" (GPU-accelerated or CPU only), download size, license and
   installed state, with an "N of M models" count and a clear action. Sort by
