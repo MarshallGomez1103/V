@@ -3,7 +3,7 @@ import { Button, Modal, ProgressBar, Select, SelectItem, TextInput } from '@carb
 
 import {
   createCustomModelUpload, customModelError, discardCustomModelUpload,
-  installCustomModel, previewCustomModel, previewCustomModelUpload,
+  installCustomModel, previewCustomModel, previewCustomModelUpload, RECOMMENDED_ASR,
   selectFolderFiles, uploadCustomModelFile,
   type CustomModelMetadata, type CustomModelPreview,
 } from '../api/customModels'
@@ -225,6 +225,15 @@ export function AddModelDialog({ onClose, onCompleted, availableEngines }: AddMo
           </Button>
           {!manual ? (
             <>
+              {availableEngines === undefined || availableEngines.includes(RECOMMENDED_ASR.engine) ? (
+                <div className="voz-add-model__recommended">
+                  <p>{t('addModel.recommended')}</p>
+                  <Button size="sm" kind="tertiary" type="button" disabled={source === RECOMMENDED_ASR.url}
+                    onClick={() => { setSource(RECOMMENDED_ASR.url); setName(RECOMMENDED_ASR.name); setLicense(RECOMMENDED_ASR.license); setError(null) }}>
+                    {t('addModel.recommended.use')}
+                  </Button>
+                </div>
+              ) : null}
               <TextInput id={id + '-link'} labelText={t('addModel.link')} helperText={t('addModel.linkHelp')}
                 value={source} maxLength={2048} autoComplete="off" spellCheck={false}
                 onChange={(event) => { setSource(event.target.value); setError(null) }} required />
