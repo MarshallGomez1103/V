@@ -6,7 +6,7 @@ import { SuggestGroups } from './SuggestGroups'
 
 const loose = (id: string, filename: string): OrganizedRecording => ({ media_asset_id: id, project_id: 'p-' + id, project_name: 'P', filename, media_type: 'audio', duration_ms: 1000, created_at: '2026-11-01', folder_id: null, latest_job: null })
 const recordings = [loose('m1', 'Clase 1.wav'), loose('m2', 'Clase 2.wav'), loose('m3', 'Idea 2026-11-03.wav'), loose('m4', 'Nota 2026-11-03.wav'), loose('m5', 'Sola.wav')]
-const folders = [{ id: 'f1', name: 'Reunion', upload_project_id: 'pu' }]
+const folders = [{ id: 'f1', name: 'Reunion', upload_project_id: 'pu', parent_id: null }]
 const setup = (props: Partial<Parameters<typeof SuggestGroups>[0]> = {}) => {
   const onAccept = vi.fn(() => Promise.resolve(true))
   const onClose = vi.fn()

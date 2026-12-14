@@ -244,3 +244,71 @@ def test_import_organize_and_protect_files_over_http(tmp_path: Path) -> None:
         assert original(third).is_file()
 
     _run(tmp_path, scenario)
+
+
+def test_subfolder_routes_report_parents_and_tree_errors(tmp_path: Path) -> None:
+    async def scenario(client: httpx.AsyncClient, paths: VozPaths) -> None:
+        del paths
+        folders = "/api/library/folders"
+        course = (await client.post(folders, json={"name": "Course"})).json()
+        assert course["parent_id"] is None
+        made = await client.post(
+            folders, json={"name": "Cut", "parent_id": course["id"]}
+        )
+        assert made.status_code == 201, made.text
+        cut = made.json()
+        assert cut["parent_id"] == course["id"]
+        _error(
+            await client.post(folders, json={"name": "x", "parent_id": str(uuid4())}),
+            404,
+            "folder_not_found",
+        )
+        _error(
+            await client.patch(
+                f"{folders}/{course['id']}", json={"parent_id": cut["id"]}
+            ),
+            422,
+            "folder_cycle",
+        )
+        _error(
+            await client.patch(f"{folders}/{course['id']}", json={}),
+            422,
+            "folder_update_empty",
+        )
+        parent = cut["id"]
+        for level in range(3):
+            response = await client.post(
+                folders, json={"name": f"L{level}", "parent_id": parent}
+            )
+            assert response.status_code == 201, response.text
+            parent = response.json()["id"]
+        _error(
+            await client.post(folders, json={"name": "deep", "parent_id": parent}),
+            422,
+            "folder_too_deep",
+        )
+        _error(
+            await client.delete(f"{folders}/{course['id']}"),
+            409,
+            "folder_has_subfolders",
+        )
+        other = (await client.post(folders, json={"name": "Other"})).json()
+        _error(
+            await client.post(
+                f"{folders}/{course['id']}/merge",
+                json={"target_folder_id": other["id"]},
+            ),
+            409,
+            "folder_has_subfolders",
+        )
+        moved = await client.patch(f"{folders}/{cut['id']}", json={"parent_id": None})
+        assert moved.status_code == 200, moved.text
+        assert moved.json()["parent_id"] is None
+        renamed = await client.patch(f"{folders}/{cut['id']}", json={"name": "Cut 1"})
+        assert renamed.json() == {**moved.json(), "name": "Cut 1"}
+        snapshot = (await client.get("/api/library/organized")).json()
+        parents = {item["name"]: item["parent_id"] for item in snapshot["folders"]}
+        assert parents["Cut 1"] is None
+        assert parents["L0"] == cut["id"]
+
+    _run(tmp_path, scenario)

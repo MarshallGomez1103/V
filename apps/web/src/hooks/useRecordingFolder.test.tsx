@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const FOLDER = { id: 'folder-1', name: 'Analítica', upload_project_id: 'p-folder' }
+const FOLDER = { id: 'folder-1', name: 'Analítica', upload_project_id: 'p-folder', parent_id: null }
 
 function recording(mediaId: string, folderId: string | null) {
   return {

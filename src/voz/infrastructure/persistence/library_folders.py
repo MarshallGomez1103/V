@@ -11,12 +11,16 @@ from sqlalchemy.exc import IntegrityError
 from voz.application.job_runner import transcript_id_for
 from voz.application.library import media_type_or_guess
 from voz.application.library_folders import (
+    UNSET,
+    FolderHasSubfolders,
     FolderNameConflict,
     FolderNotFound,
     LibraryFolder,
     MediaNotFound,
     ProjectNotFound,
     SameFolder,
+    check_parent,
+    sibling_key,
 )
 from voz.domain.entities.project import Project
 from voz.infrastructure.persistence.schema import (
@@ -31,19 +35,50 @@ from voz.infrastructure.persistence.schema import (
 )
 
 
+def _uuid(value: object) -> UUID | None:
+    return None if value is None else UUID(str(value))
+
+
+def _parents(connection: Connection) -> dict[UUID, UUID | None]:
+    """The whole folder tree as child -> parent (a library has few folders)."""
+    rows = connection.execute(
+        select(library_folders.c.id, library_folders.c.parent_id)
+    ).all()
+    known = {UUID(str(row.id)) for row in rows}
+    tree: dict[UUID, UUID | None] = {}
+    for row in rows:
+        parent = _uuid(row.parent_id)
+        # A parent that no longer exists leaves the folder at the top level.
+        tree[UUID(str(row.id))] = parent if parent in known else None
+    return tree
+
+
+def _is_name_conflict(error: IntegrityError) -> bool:
+    return "UNIQUE constraint failed: library_folders.name_key" in str(error.orig)
+
+
+def _has_subfolders(connection: Connection, folder_id: UUID) -> bool:
+    return (
+        connection.execute(
+            select(library_folders.c.id)
+            .where(library_folders.c.parent_id == str(folder_id))
+            .limit(1)
+        ).first()
+        is not None
+    )
+
+
 class SqliteLibraryFolders:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
 
     def snapshot(self) -> dict[str, object]:
         with self._engine.connect() as connection:
-            folders = (
-                connection.execute(
-                    select(library_folders).order_by(library_folders.c.name_key)
-                )
-                .mappings()
-                .all()
+            folders = sorted(
+                connection.execute(select(library_folders)).mappings().all(),
+                key=lambda row: (sibling_key(str(row["name"]), None), str(row["id"])),
             )
+            tree = _parents(connection)
             rows = (
                 connection.execute(
                     select(
@@ -120,15 +155,19 @@ class SqliteLibraryFolders:
                     "id": row["id"],
                     "name": row["name"],
                     "upload_project_id": row["upload_project_id"],
+                    "parent_id": None
+                    if tree[UUID(str(row["id"]))] is None
+                    else str(tree[UUID(str(row["id"]))]),
                 }
                 for row in folders
             ],
             "recordings": recordings,
         }
 
-    def create(self, folder: LibraryFolder, key: str, project: Project) -> None:
+    def create(self, folder: LibraryFolder, name_key: str, project: Project) -> None:
         try:
             with self._engine.begin() as connection:
+                check_parent(_parents(connection), None, folder.parent_id)
                 connection.execute(
                     insert(projects).values(
                         id=str(project.id),
@@ -140,33 +179,57 @@ class SqliteLibraryFolders:
                     insert(library_folders).values(
                         id=str(folder.id),
                         name=folder.name,
-                        name_key=key,
+                        name_key=name_key,
                         upload_project_id=str(folder.upload_project_id),
+                        parent_id=None
+                        if folder.parent_id is None
+                        else str(folder.parent_id),
                     )
                 )
         except IntegrityError as error:
-            if "UNIQUE constraint failed: library_folders.name_key" in str(error.orig):
+            if _is_name_conflict(error):
                 raise FolderNameConflict from error
             raise
 
-    def rename(self, folder_id: UUID, name: str, key: str) -> LibraryFolder:
+    def update(
+        self, folder_id: UUID, name: str | None, parent: object
+    ) -> LibraryFolder:
         try:
             with self._engine.begin() as connection:
-                result = connection.execute(
+                row = (
+                    connection.execute(
+                        select(library_folders).where(
+                            library_folders.c.id == str(folder_id)
+                        )
+                    )
+                    .mappings()
+                    .first()
+                )
+                if row is None:
+                    raise FolderNotFound
+                tree = _parents(connection)
+                parent_id = tree[folder_id]
+                if parent is not UNSET:
+                    parent_id = parent if isinstance(parent, UUID) else None
+                    check_parent(tree, folder_id, parent_id)
+                new_name = str(row["name"]) if name is None else name
+                connection.execute(
                     update(library_folders)
                     .where(library_folders.c.id == str(folder_id))
-                    .values(name=name, name_key=key)
-                )
-                if not result.rowcount:
-                    raise FolderNotFound
-                project_id = connection.execute(
-                    select(library_folders.c.upload_project_id).where(
-                        library_folders.c.id == str(folder_id)
+                    .values(
+                        name=new_name,
+                        name_key=sibling_key(new_name, parent_id),
+                        parent_id=None if parent_id is None else str(parent_id),
                     )
-                ).scalar_one()
-                return LibraryFolder(folder_id, name, UUID(str(project_id)))
+                )
+                return LibraryFolder(
+                    folder_id,
+                    new_name,
+                    UUID(str(row["upload_project_id"])),
+                    parent_id,
+                )
         except IntegrityError as error:
-            if "UNIQUE constraint failed: library_folders.name_key" in str(error.orig):
+            if _is_name_conflict(error):
                 raise FolderNameConflict from error
             raise
 
@@ -188,6 +251,8 @@ class SqliteLibraryFolders:
                     is None
                 ):
                     raise FolderNotFound
+            if _has_subfolders(connection, source_id):
+                raise FolderHasSubfolders
             connection.execute(
                 update(library_folder_assignments)
                 .where(library_folder_assignments.c.folder_id == str(source_id))
@@ -211,7 +276,10 @@ class SqliteLibraryFolders:
                 )
                 if existing is not None:
                     return LibraryFolder(
-                        UUID(existing["id"]), existing["name"], project_id
+                        UUID(existing["id"]),
+                        existing["name"],
+                        project_id,
+                        _uuid(existing["parent_id"]),
                     )
                 name = connection.execute(
                     select(projects.c.name).where(projects.c.id == str(project_id))
@@ -250,7 +318,7 @@ class SqliteLibraryFolders:
                     )
                 return LibraryFolder(folder_id, name, project_id)
         except IntegrityError as error:
-            if "UNIQUE constraint failed: library_folders.name_key" in str(error.orig):
+            if _is_name_conflict(error):
                 raise FolderNameConflict from error
             raise
 
@@ -262,6 +330,8 @@ class SqliteLibraryFolders:
         ).scalar_one_or_none()
         if project_id is None:
             raise FolderNotFound
+        if _has_subfolders(connection, folder_id):
+            raise FolderHasSubfolders
         connection.execute(
             delete(library_folders).where(library_folders.c.id == str(folder_id))
         )

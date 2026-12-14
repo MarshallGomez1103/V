@@ -13,6 +13,15 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Subfolders in the library: a folder can hold folders up to five levels
+  deep. `POST /api/library/folders` takes a `parent_id`, `PATCH` moves a folder
+  with `parent_id`, and every folder in `GET /api/library/organized` reports its
+  `parent_id`. Names only need to be unique inside the same parent. Migration
+  `0013_library_subfolders` keeps every existing folder at the top level.
+- The library screen shows a folder's subfolders, creates one with "Nueva
+  subcarpeta", moves a folder with "Mover carpeta" and shows the whole path in
+  the breadcrumb. Home lists only top-level folders, and a folder with
+  subfolders asks to move or delete them before it can be deleted.
 - A **Verificación** panel beside a finished transcript: pick the rules,
   press Verify and see the result, the counts and each finding grouped by
   rule. Clicking a finding plays that point of the audio and highlights the

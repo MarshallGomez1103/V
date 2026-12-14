@@ -153,3 +153,13 @@
 .voz-organized__recording .cds--checkbox-wrapper { flex: 0 0 auto; }
 .voz-organized__recording-name { flex: 1 1 14rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .voz-organized__recording-name .cds--tag { margin-inline-start: $spacing-03; }
+
+.voz-organized__subfolders { display: grid; gap: $spacing-04; }
+.voz-organized__subfolders-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-03;
+}
+.voz-organized__subfolders-head .voz-organized__heading { margin: 0; }

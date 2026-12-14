@@ -1,7 +1,7 @@
 import { readErrorCode } from './errors'
 import { JOB_STATES, type JobState } from './jobs'
 
-export interface LibraryFolder { id: string; name: string; upload_project_id: string }
+export interface LibraryFolder { id: string; name: string; upload_project_id: string; parent_id: string | null }
 export interface OrganizedRecording {
   media_asset_id: string
   project_id: string
@@ -23,8 +23,11 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 function folder(value: unknown): value is LibraryFolder {
-  return record(value) && typeof value.id === 'string' && typeof value.name === 'string' && typeof value.upload_project_id === 'string'
+  return record(value) && typeof value.id === 'string' && typeof value.name === 'string' && typeof value.upload_project_id === 'string' &&
+    (value.parent_id === undefined || value.parent_id === null || typeof value.parent_id === 'string')
 }
+// A folder without a parent field is a top-level folder.
+const withParent = (value: LibraryFolder): LibraryFolder => ({ ...value, parent_id: value.parent_id ?? null })
 function recording(value: unknown): value is OrganizedRecording {
   if (!record(value)) return false
   const job = value.latest_job
@@ -49,15 +52,26 @@ export async function fetchOrganizedLibrary(signal?: AbortSignal): Promise<Organ
   if (!record(body) || !Array.isArray(body.folders) || !body.folders.every(folder) || !Array.isArray(body.recordings) || !body.recordings.every(recording)) {
     throw new OrganizedLibraryError('invalid_response')
   }
-  return { folders: body.folders, recordings: body.recordings }
+  return { folders: body.folders.map(withParent), recordings: body.recordings }
 }
-export async function saveLibraryFolder(name: string, id?: string): Promise<LibraryFolder> {
+/** Creates a folder (inside `parentId` when given) or, with `id`, renames one. */
+export async function saveLibraryFolder(name: string, id?: string, parentId?: string | null): Promise<LibraryFolder> {
+  const payload = !id && parentId ? { name, parent_id: parentId } : { name }
   const response = await request('/api/library/folders' + (id ? '/' + encodeURIComponent(id) : ''), {
-    method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+    method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
   })
   const body: unknown = await response.json().catch(() => null)
   if (!folder(body)) throw new OrganizedLibraryError('invalid_response')
-  return body
+  return withParent(body)
+}
+/** Moves a folder, with its subfolders and recordings, into another folder or to the top level (null). */
+export async function moveLibraryFolder(id: string, parentId: string | null): Promise<LibraryFolder> {
+  const response = await request('/api/library/folders/' + encodeURIComponent(id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parent_id: parentId }),
+  })
+  const body: unknown = await response.json().catch(() => null)
+  if (!folder(body)) throw new OrganizedLibraryError('invalid_response')
+  return withParent(body)
 }
 export async function deleteLibraryFolder(id: string): Promise<void> {
   await request('/api/library/folders/' + encodeURIComponent(id), { method: 'DELETE' })
@@ -69,7 +83,7 @@ export async function adoptProject(projectId: string): Promise<LibraryFolder> {
   })
   const body: unknown = await response.json().catch(() => null)
   if (!folder(body)) throw new OrganizedLibraryError('invalid_response')
-  return body
+  return withParent(body)
 }
 /** Moves every audio of one library project into another and removes the source project. */
 export async function mergeLibraryFolders(sourceId: string, targetId: string): Promise<void> {
