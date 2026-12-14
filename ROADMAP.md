@@ -672,7 +672,7 @@ verification (S19.05) and the MCP server (S19.07) implemented; ADR-0012 is
 - [x] **S19.03** Expose catalog metadata (languages, size, device, license) from `GET /api/models`.
 - [x] **S19.04** Add search and filters to the Model Manager without calling any model "best" without measurement.
 - [x] **S19.05** Verify a transcript against versioned JSON policies with deterministic checks, through the API; the transcript text is never rewritten.
-- [ ] **S19.06** Show verification results and findings in the interface.
+- [x] **S19.06** Show verification results and findings in the interface.
 - [x] **S19.07** Serve an MCP server over stdio with `v mcp` for coding assistants ([docs/mcp.md](docs/mcp.md)); `list_folders` waits for S19.01.
 - [ ] **S19.08** Review path escapes, token handling and cloud consent for folders, verification and MCP, with tests.
 

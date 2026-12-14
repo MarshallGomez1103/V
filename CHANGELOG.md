@@ -13,6 +13,10 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- A **Verificación** panel beside a finished transcript: pick the rules,
+  press Verify and see the result, the counts and each finding grouped by
+  rule. Clicking a finding plays that point of the audio and highlights the
+  segment.
 - Transcript verification: `GET /api/transcripts/{id}/verification` checks a
   transcript against a JSON policy (long gaps without text, doubtful speech,
   repeated lines, impossible speaker turns, speaker count, language) and
