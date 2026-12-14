@@ -11,6 +11,12 @@ former product name VOZ where they describe it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Update button now compares with the newest `main` on GitHub even when
+  the copy was cloned from another branch or with `--single-branch`; before, it
+  could miss updates or fail to check.
+
 ### Added
 
 - «Usar Parakeet V3» in «Añadir modelo propio» fills the link of NVIDIA

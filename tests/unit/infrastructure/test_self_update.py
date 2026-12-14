@@ -68,6 +68,32 @@ def test_a_checkout_with_nothing_new_is_up_to_date(repos: tuple[Path, Path]) -> 
     assert GitSelfUpdate(checkout).check() == UpdateStatus("up_to_date")
 
 
+def test_compares_with_the_newest_main_even_if_the_clone_tracks_another_branch(
+    tmp_path: Path, repos: tuple[Path, Path]
+) -> None:
+    publisher, _ = repos
+    _git(publisher, "push", "--quiet", "origin", "main:old-feature")
+    origin = tmp_path / "origin.git"
+    checkout = tmp_path / "single"
+    _git(
+        tmp_path,
+        "clone",
+        "--quiet",
+        "--single-branch",
+        "--branch",
+        "old-feature",
+        str(origin),
+        str(checkout),
+    )
+    _git(checkout, "checkout", "--quiet", "-b", "main")
+    _publish(publisher, "one.txt")
+    updater = GitSelfUpdate(checkout)
+
+    assert updater.check() == UpdateStatus("available", behind=1)
+    assert updater.apply() == UpdateStatus("updated", behind=1)
+    assert (checkout / "one.txt").is_file()
+
+
 def test_new_commits_on_main_are_available_and_applied_by_fast_forward(
     repos: tuple[Path, Path],
 ) -> None:

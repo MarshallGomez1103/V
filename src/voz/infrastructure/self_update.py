@@ -82,7 +82,11 @@ class GitSelfUpdate:
         return None
 
     def _fetch(self) -> bool:
-        fetched = self._git_call("fetch", "--quiet", REMOTE, BRANCH)
+        # An explicit refspec updates ``origin/main`` even when the clone only
+        # tracks another branch (``--single-branch`` or an old feature branch);
+        # a bare ``fetch origin main`` would leave it stale or missing.
+        refspec = f"+refs/heads/{BRANCH}:refs/remotes/{REMOTE}/{BRANCH}"
+        fetched = self._git_call("fetch", "--quiet", REMOTE, refspec)
         return fetched is not None and fetched.returncode == 0
 
     def _compare(self) -> UpdateStatus:
