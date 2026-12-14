@@ -13,6 +13,10 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Update V from the app: when `main` has new changes, an Update button appears
+  in the header. It fast-forwards this folder's git checkout and then offers
+  to close V so it opens with the new version. Edited files, local commits or
+  another branch are reported and never overwritten.
 - Projects in the library: group recordings from any import into named
   projects, move them with a button or by dragging, and open a project to see
   its recordings. Moving a recording never copies, moves or deletes its file.
@@ -67,6 +71,13 @@ former product name VOZ where they describe it.
 
 ### Changed
 
+- Dependencies brought up to their newest releases within the same major
+  version, at least a week old: FastAPI 0.165, Starlette 1.10, SQLAlchemy 2.1,
+  Uvicorn 0.55, Pydantic 2.14, ONNX Runtime 1.32, NumPy 2.5, Carbon 1.122,
+  React 19.3 and Vite 8.3, among others. Vite stays on 8.3 because 8.4 folds
+  the lazy screens into the first download and breaks the size budget. FastAPI now pulls in
+  `opentelemetry-api` itself; V does not use it. Major upgrades (TypeScript 7,
+  Vitest 5, jsdom 31, huggingface-hub 2) are left for their own change.
 - Database migration 0012_library_folders adds library projects and their
   assignments; the database is backed up automatically before it runs.
   Existing recordings stay where they were.

@@ -81,7 +81,7 @@ class ConstrainedProcess:
         popen: Callable[..., subprocess.Popen[bytes]] | None = None,
         ready_timeout_seconds: float = 15.0,
     ) -> None:
-        self._popen = popen or subprocess.Popen
+        self._popen: Callable[..., subprocess.Popen[bytes]] = popen or subprocess.Popen
         self._ready_timeout = ready_timeout_seconds
 
     def run(

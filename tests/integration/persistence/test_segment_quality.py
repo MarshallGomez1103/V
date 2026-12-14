@@ -36,7 +36,7 @@ NOW = datetime(2026, 9, 30, 8, tzinfo=UTC)
 def _config(engine: Engine) -> Config:
     config = Config(REPOSITORY_ROOT / "alembic.ini")
     config.set_main_option("script_location", str(REPOSITORY_ROOT / "migrations"))
-    config.set_main_option("sqlalchemy.url", str(engine.url))
+    config.set_main_option("sqlalchemy.url", str(engine.url).replace("%", "%%"))
     return config
 
 
