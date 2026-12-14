@@ -28,6 +28,7 @@ the former product name VOZ where they describe that moment (see
 | [0014](0014-mcp-and-transcript-verification.md) | MCP server for coding assistants and policy-based transcript verification | Proposed | not scheduled |
 | [0015](0015-transcription-range-and-project-queue.md) | Transcription range and per-project transcription queue | Accepted | S18 |
 | [0016](0016-library-folders.md) | Virtual folders in the recording library | Accepted | implemented |
+| [0017](0017-live-transcription.md) | Live transcription from the microphone | Accepted | S17 |
 
 ## Format
 

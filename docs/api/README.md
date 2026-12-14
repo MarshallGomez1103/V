@@ -81,6 +81,7 @@ limited local subset under `/v1`; its endpoint error envelope differs from `/api
 | Speakers: list, rename, merge, assign | [speakers.md](speakers.md) |
 | Export (TXT, Markdown, SRT, VTT, JSON) | [export.md](export.md) |
 | Waveform peaks | [waveform.md](waveform.md) |
+| Live transcription from the microphone | [live.md](live.md) |
 | Model manager and background install tasks | [models.md](models.md) |
 | Cloud provider keys and cost estimates | [providers.md](providers.md) |
 | Speech synthesis: options, jobs, progress, audio, history | [synthesis.md](synthesis.md) |
@@ -102,6 +103,7 @@ The conditions that change an answer:
 | `POST /api/desktop-shortcut` | V runs from its folder with the launchers or is installed with the `v` command | 409 `desktop_shortcut_unsupported` ([jobs.md](jobs.md)) |
 | `POST /api/jobs` with diarization, `POST /api/transcripts/{transcript_id}/rediarize` | The `diarization` extra (sherpa-onnx) is installed and the speaker models are downloaded | 409 `diarization_unavailable` or `diarization_models_missing` ([jobs.md](jobs.md), [models.md](models.md)) |
 | whisper.cpp options in `GET /api/transcription-options` and `GET /api/models` | `whisper-cli` is found | The entries are not listed ([transcription-options.md](transcription-options.md)) |
+| `POST /api/live/sessions` | `sherpa_onnx` is importable and a sherpa-onnx speech model is imported | `models` is empty; 404 `live_model_not_installed` or 503 `live_failed` ([live.md](live.md)) |
 | `/api/synthesis` and `POST /v1/audio/speech` with a local engine | `sherpa_onnx` is importable and a speech model is installed | `providers` or `models` are empty; creation answers `synthesis_provider_not_found` ([synthesis.md](synthesis.md)) |
 | `/api/models/custom/*` | The engine chosen for the imported model is installed | `custom_model_runtime_unavailable` ([models.md](models.md)) |
 | `/api/providers/*`, and cloud options in jobs and synthesis | A key is stored and, for a job, `cloud_consent` is `true` | The option is not startable or the job is refused ([providers.md](providers.md)) |
