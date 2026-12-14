@@ -56,7 +56,7 @@ limited local subset under `/v1`; its endpoint error envelope differs from `/api
 - **Dates** are ISO 8601 with a time zone. Identifiers are canonical UUID
   strings.
 - **Destructive or side-effecting actions** (`POST /api/shutdown`,
-  `POST /api/desktop-shortcut`, `DELETE /api/projects/{id}`,
+  `POST /api/update`, `POST /api/desktop-shortcut`, `DELETE /api/projects/{id}`,
   `DELETE /api/synthesis/{id}`) require the custom
   header `X-VOZ-Action: <action>`. A custom header forces a cross-origin page
   through a CORS preflight, which the server never grants.
@@ -99,6 +99,7 @@ The conditions that change an answer:
 | Route or area | Condition for success | Otherwise |
 | --- | --- | --- |
 | `POST /api/shutdown` | The server was started by the `voz` command | 501 `shutdown_unavailable` ([jobs.md](jobs.md)) |
+| `GET /api/update`, `POST /api/update` | V runs from a git checkout of its repository with `git` on `PATH` | `state` `unavailable` with a `reason` ([jobs.md](jobs.md)) |
 | `POST /api/desktop-shortcut` | V runs from its folder with the launchers or is installed with the `v` command | 409 `desktop_shortcut_unsupported` ([jobs.md](jobs.md)) |
 | `POST /api/jobs` with diarization, `POST /api/transcripts/{transcript_id}/rediarize` | The `diarization` extra (sherpa-onnx) is installed and the speaker models are downloaded | 409 `diarization_unavailable` or `diarization_models_missing` ([jobs.md](jobs.md), [models.md](models.md)) |
 | whisper.cpp options in `GET /api/transcription-options` and `GET /api/models` | `whisper-cli` is found | The entries are not listed ([transcription-options.md](transcription-options.md)) |
