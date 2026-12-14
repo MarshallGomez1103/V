@@ -246,6 +246,8 @@ interface QueuePanelProps {
   onCancelFocus: (focused: boolean) => void
   onCancelItem: (jobId: string) => void
   onOpenJob: (jobId: string) => void
+  /** Opens the start panel again for these recordings (the ones that failed or were cancelled). */
+  onRetry: (mediaAssetIds: string[]) => void
 }
 
 function QueuePanel({
@@ -258,6 +260,7 @@ function QueuePanel({
   onCancelFocus,
   onCancelItem,
   onOpenJob,
+  onRetry,
 }: QueuePanelProps) {
   const { t, tn } = useI18n()
   const running = queue.state === 'running'
@@ -271,6 +274,7 @@ function QueuePanel({
       timing.remaining === null ? t('queue.time.unknown') : t('queue.time.remaining', { time: formatSeconds(timing.remaining) }),
     ]),
   ].join(' · ')
+  const retryable = running ? [] : queue.items.filter((item) => item.status === 'error' || item.status === 'cancelled')
 
   return (
     <Panel
@@ -295,6 +299,18 @@ function QueuePanel({
             }}
           >
             {t('queue.cancel')}
+          </Button>
+        ) : retryable.length > 0 ? (
+          // A key of its own: React must not reuse the focused «Cancelar cola» button for it.
+          <Button
+            key="retry"
+            kind="tertiary"
+            size="sm"
+            onClick={() => {
+              onRetry(retryable.map((item) => item.media_asset_id))
+            }}
+          >
+            {tn('queue.retry.all', retryable.length)}
           </Button>
         ) : undefined
       }
@@ -346,6 +362,18 @@ function QueuePanel({
                     {t('lib.open')}
                   </a>
                 ) : null}
+                {!running && (item.status === 'error' || item.status === 'cancelled') ? (
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    aria-label={t('queue.item.retry', { name: item.filename })}
+                    onClick={() => {
+                      onRetry([item.media_asset_id])
+                    }}
+                  >
+                    {t('queue.retry')}
+                  </Button>
+                ) : null}
                 {item.status === 'pending' || item.status === 'running' ? (
                   <Button
                     kind="ghost"
@@ -380,12 +408,14 @@ export function ProjectQueue({
   onCloseStart,
   startTitle,
 }: ProjectQueueProps) {
-  const { t } = useI18n()
+  const { t, tn } = useI18n()
   const [load, setLoad] = useState<Load>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [acting, setActing] = useState(false)
   const [actionError, setActionError] = useState<{ queueId: string; message: string } | null>(null)
   const [pollFailed, setPollFailed] = useState(false)
+  // Recordings the user chose to transcribe again from a finished queue.
+  const [retryIds, setRetryIds] = useState<string[] | null>(null)
   const summaryRef = useRef<HTMLParagraphElement>(null)
   // El foco estaba en el control que se va a quitar (iniciar o cancelar la cola).
   const keepFocus = useRef(false)
@@ -547,9 +577,28 @@ export function ProjectQueue({
             })
           }}
           onOpenJob={onOpenJob}
+          onRetry={setRetryIds}
         />
       ) : null}
-      {running || !startOpen ? null : (
+      {retryIds !== null && !running ? (
+        <QueueStart
+          key={retryIds.join(',')}
+          projectId={projectId}
+          mediaAssetIds={retryIds}
+          title={tn('queue.retry.title', retryIds.length)}
+          onClose={() => {
+            setRetryIds(null)
+          }}
+          modelsVersion={modelsVersion}
+          onStarted={(started) => {
+            keepFocus.current = true
+            apply(started)
+            setRetryIds(null)
+          }}
+          onConflict={() => void refresh()}
+        />
+      ) : null}
+      {running || !startOpen || retryIds !== null ? null : (
         <QueueStart
           projectId={projectId}
           mediaAssetIds={mediaAssetIds}
