@@ -74,6 +74,25 @@ Sin speaker:
 A non-boolean value in the options produces FastAPI's standard 422 validation
 response. The format is validated before the database is queried.
 
+## Several transcripts in one zip
+
+`GET /api/transcripts/export.zip?ids=<id>&ids=<id>&format=txt&timestamps=false&group_by_speaker=false`
+
+Takes the same `format`, `timestamps` and `group_by_speaker` options and applies
+them to every transcript. The body is a zip archive (`Content-Type:
+application/zip`, `Content-Disposition: attachment; filename="transcripciones.zip"`)
+with one entry per transcript, in the order of `ids`. A repeated id is exported
+once. Entry names are the same safe names as a single export; when two would
+collide, the later ones become `name (2).txt`, `name (3).txt` and so on, so no
+entry can leave the archive's root. A missing transcript fails the whole request.
+
+| Status | `code` | When |
+| --- | --- | --- |
+| 422 | `export_bundle_empty` | No `ids` |
+| 422 | `export_bundle_too_large` | More than 200 distinct `ids` |
+
+Every error of the single export applies too.
+
 ## Wiring
 
 `create_export_router(ExportTranscript(transcripts, segments, speakers, projects,

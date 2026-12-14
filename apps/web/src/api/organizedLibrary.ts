@@ -11,7 +11,7 @@ export interface OrganizedRecording {
   duration_ms: number | null
   created_at: string
   folder_id: string | null
-  latest_job: { id: string; state: JobState } | null
+  latest_job: { id: string; state: JobState; transcript_id?: string | null } | null
 }
 export interface OrganizedSnapshot { folders: LibraryFolder[]; recordings: OrganizedRecording[] }
 

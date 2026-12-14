@@ -11,6 +11,8 @@ export const organizedLibrary = {
   'organized.transcribe.title.selected_one': ['Transcribir {n} audio seleccionado', 'Transcribe {n} selected recording'],
   'organized.transcribe.title.selected_other': ['Transcribir {n} audios seleccionados', 'Transcribe {n} selected recordings'],
   'organized.transcribe.none': ['Todos los audios de esta carpeta ya tienen transcripción.', 'Every recording in this folder already has a transcript.'],
+  'organized.export.selected_one': ['Exportar {n} transcripción', 'Export {n} transcript'],
+  'organized.export.selected_other': ['Exportar {n} transcripciones', 'Export {n} transcripts'],
   'organized.clear': ['Quitar selección', 'Clear selection'],
   'organized.selection': ['Acciones con los audios seleccionados', 'Actions for the selected recordings'],
   'organized.loose.description': ['Audios que transcribiste uno a uno y que aún no están en una carpeta.', 'Recordings you transcribed one at a time that are not in a folder yet.'],

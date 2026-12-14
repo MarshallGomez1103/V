@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
+from voz.application.export.bundle import BUNDLE_FILENAME, export_bundle
 from voz.application.export.service import ExportError, ExportTranscript
 
 _MEDIA_TYPES = {
@@ -20,7 +22,16 @@ _STATUS = {
     "export_format_unknown": 422,
     "export_option_unsupported": 422,
     "transcript_not_found": 404,
+    "export_bundle_empty": 422,
+    "export_bundle_too_large": 422,
 }
+
+
+def _failure(error: ExportError) -> HTTPException:
+    return HTTPException(
+        status_code=_STATUS[error.code],
+        detail={"code": error.code, "message": error.message},
+    )
 
 
 def create_export_router(export: ExportTranscript) -> APIRouter:
@@ -40,10 +51,7 @@ def create_export_router(export: ExportTranscript) -> APIRouter:
                 group_by_speaker=group_by_speaker,
             )
         except ExportError as error:
-            raise HTTPException(
-                status_code=_STATUS[error.code],
-                detail={"code": error.code, "message": error.message},
-            ) from None
+            raise _failure(error) from None
         disposition = f'attachment; filename="{document.ascii_filename}"'
         if document.filename != document.ascii_filename:
             disposition += f"; filename*=UTF-8''{quote(document.filename, safe='')}"
@@ -56,6 +64,33 @@ def create_export_router(export: ExportTranscript) -> APIRouter:
             },
         )
 
+    def download_bundle(
+        ids: Annotated[list[UUID] | None, Query()] = None,
+        format: str = "txt",
+        timestamps: bool = False,
+        group_by_speaker: bool = False,
+    ) -> Response:
+        try:
+            archive = export_bundle(
+                export,
+                ids or [],
+                format,
+                timestamps=timestamps,
+                group_by_speaker=group_by_speaker,
+            )
+        except ExportError as error:
+            raise _failure(error) from None
+        return Response(
+            archive,
+            headers={
+                "Content-Type": "application/zip",
+                "Content-Disposition": f'attachment; filename="{BUNDLE_FILENAME}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    # Registered first so "export.zip" is never read as a transcript id.
+    router.add_api_route("/transcripts/export.zip", download_bundle)
     router.add_api_route("/transcripts/{transcript_id}/export", download)
     return router
 
