@@ -8,6 +8,10 @@ import { AppHeader } from './AppHeader'
 
 afterEach(cleanup)
 
+/** Llamadas a `/api/shutdown` (la cabecera también mira si hay una versión nueva). */
+const shutdownCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
+  fetchMock.mock.calls.filter(([url]) => url === '/api/shutdown')
+
 it('impide cerrar V durante una importación y permite cerrar al terminar', async () => {
   setLang('es')
   const fetchMock = vi.fn().mockResolvedValue({ ok: true })
@@ -19,11 +23,11 @@ it('impide cerrar V durante una importación y permite cerrar al terminar', asyn
   const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cerrar servidor' })
   expect(confirm.disabled).toBe(true)
   fireEvent.click(confirm)
-  expect(fetchMock).not.toHaveBeenCalled()
+  expect(shutdownCalls(fetchMock)).toHaveLength(0)
   rerender(<AppHeader route={HOME} onNavigate={() => undefined} {...{ uploadActive: false }} />)
   expect(confirm.disabled).toBe(false)
   fireEvent.click(confirm)
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(shutdownCalls(fetchMock)).toHaveLength(1)
   vi.unstubAllGlobals()
 })
 
@@ -40,7 +44,7 @@ it('bloquea un diálogo ya abierto si empieza una importación', async () => {
   expect(within(dialog).getByText('Wait for the import to finish before closing V.')).toBeDefined()
   expect(confirm.disabled).toBe(true)
   fireEvent.click(confirm)
-  expect(fetchMock).not.toHaveBeenCalled()
+  expect(shutdownCalls(fetchMock)).toHaveLength(0)
   vi.unstubAllGlobals()
   setLang('es')
 })

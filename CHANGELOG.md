@@ -13,6 +13,10 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Update V from the app: when `main` has new changes, an Update button appears
+  in the header. It fast-forwards this folder's git checkout and then offers
+  to close V so it opens with the new version. Edited files, local commits or
+  another branch are reported and never overwritten.
 - Projects in the library: group recordings from any import into named
   projects, move them with a button or by dragging, and open a project to see
   its recordings. Moving a recording never copies, moves or deletes its file.
