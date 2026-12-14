@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI
 from starlette.types import Message
 
-from voz.application.model_manager import ListModels, RemoveModel
+from voz.application.model_manager import ListModels, PublishedFigure, RemoveModel
 from voz.application.ports.disk_space import DiskLocation
 from voz.application.ports.external_models import ExternalModelCandidate
 from voz.application.ports.transcription_job_selection import JobSelection
@@ -67,6 +67,10 @@ class Entry:
     kind: str = "asr"
     requires: str | None = None
     runtime_available: bool = True
+    languages: tuple[str, ...] = ()
+    license_id: str | None = None
+    ram_bytes: int | None = None
+    published_quality: tuple[PublishedFigure, ...] = ()
 
 
 class Catalog:
@@ -215,6 +219,11 @@ def test_get_models_serializes_the_documented_contract_without_paths() -> None:
         "reclaimable_bytes": 1000,
         "shared_bytes": 0,
         "external": [{"origin": "hf-cache"}],
+        "languages": [],
+        "device": "gpu_preferred",
+        "license_id": None,
+        "ram_bytes": None,
+        "published_quality": [],
     }
     assert models[1]["installed"] is False
     assert models[1]["disk_bytes"] is None

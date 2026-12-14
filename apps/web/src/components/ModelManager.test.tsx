@@ -172,6 +172,51 @@ describe('ModelManager', () => {
     expect(screen.getAllByText('MIT').length).toBeGreaterThan(0)
   })
 
+  it('filtra por dispositivo con un recuento y deja quitar los filtros', async () => {
+    stubApi(
+      models([
+        model({ model_id: 'turbo', device: 'gpu_preferred' }),
+        model({
+          model_id: 'small',
+          device: 'gpu_preferred',
+          published_quality: [
+            {
+              metric: 'wer',
+              value: 0.056,
+              dataset: 'FLEURS',
+              language: 'es',
+              source_url: 'https://arxiv.org/abs/2212.04356',
+              note: 'upstream',
+            },
+          ],
+        }),
+        model({ model_id: 'cpp', device: 'cpu_only' }),
+      ]),
+      tasks([]),
+    )
+    render(<ModelManager />)
+    await screen.findByRole('heading', { level: 2, name: 'Transcripción' })
+
+    expect(screen.getByText('3 de 3 modelos')).toBeDefined()
+    expect(screen.getByText(/Error publicado del modelo original: 5,6\s?% WER en FLEURS/)).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Fuente' }).getAttribute('href')).toBe(
+      'https://arxiv.org/abs/2212.04356',
+    )
+
+    fireEvent.change(screen.getByLabelText('Funciona en'), { target: { value: 'cpu_only' } })
+    expect(screen.getByText('1 de 3 modelos')).toBeDefined()
+    expect(dataRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
+      'Faster Whisper cpp',
+    ])
+
+    fireEvent.change(screen.getByLabelText('Tamaño de descarga'), {
+      target: { value: String(100e6) },
+    })
+    expect(screen.getByText('Ningún modelo cumple estos filtros')).toBeDefined()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Quitar filtros' })[0] as HTMLElement)
+    expect(screen.getByText('3 de 3 modelos')).toBeDefined()
+  })
+
   it('ordena por columna en ciclo ascendente, descendente y sin orden', async () => {
     stubApi(
       models([

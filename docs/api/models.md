@@ -53,7 +53,21 @@ HTTP 200. One entry for every catalog model, installed or not.
       "disk_bytes": 77010000,
       "reclaimable_bytes": 10000,
       "shared_bytes": 77000000,
-      "external": [{ "origin": "buzz" }]
+      "external": [{ "origin": "buzz" }],
+      "languages": [],
+      "device": "gpu_preferred",
+      "license_id": "MIT",
+      "ram_bytes": null,
+      "published_quality": [
+        {
+          "metric": "wer",
+          "value": 0.159,
+          "dataset": "FLEURS",
+          "language": "es",
+          "source_url": "https://arxiv.org/abs/2212.04356",
+          "note": "Upstream Whisper model, Whisper paper table 13 (normalized text). V runs a CTranslate2 conversion, so its results may differ."
+        }
+      ]
     }
   ],
   "disk": {
@@ -80,6 +94,11 @@ HTTP 200. One entry for every catalog model, installed or not.
 | `reclaimable_bytes` | What deleting the model would really free: it excludes files that have another hard link (the copy imported from Buzz). `null` if not installed. This is the value that matches `freed_bytes` of the `DELETE`. |
 | `shared_bytes` | `disk_bytes − reclaimable_bytes`: what stays on disk because another tool (Buzz) holds the same file. `null` if not installed. |
 | `external` | Origins from other tools that hold exactly that source and revision and could be imported (`buzz`). Empty without an external source. No duplicates, no paths. |
+| `languages` | ISO 639-1 codes the entry declares (speech synthesis voices, imported models). Empty for a multilingual model that lists none (Whisper): `multilingual: true` then means "multilingual, not verified per language". Empty and not multilingual means unknown (ADR-0013). |
+| `device` | `gpu_preferred` (uses a GPU when there is one and also runs on CPU) or `cpu_only`, from the processing profile. Entries without a profile are `cpu_only`. No model is GPU only. |
+| `license_id` | One SPDX identifier when it alone describes the weights (`MIT` for Whisper), else `null`. `license` stays the text to show. |
+| `ram_bytes` | Measured peak memory where a measurement exists (speech synthesis), else `null`. |
+| `published_quality` | Error rates read in a primary source for the **upstream** model: `metric` (`wer`), `value` (a fraction), `dataset`, `language`, `source_url` (https) and `note`. Empty when there is none; never estimated. Figures from different sources are not comparable. |
 | `disk.models_bytes` | Sum of `disk_bytes` of the installed models. |
 | `disk.reclaimable_bytes` | Sum of `reclaimable_bytes` of the installed models. |
 | `disk.free_bytes` | Free bytes of the data volume; `null` if it cannot be queried. |

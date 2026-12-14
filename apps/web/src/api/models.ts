@@ -10,6 +10,17 @@ export interface ExternalSource {
   origin: string
 }
 
+/** Tasa de error leída en una fuente primaria, del modelo original (ADR-0013). */
+export interface PublishedFigure {
+  metric: string
+  /** Fracción: 0.056 es 5,6 %. */
+  value: number
+  dataset: string
+  language: string
+  source_url: string
+  note: string
+}
+
 /** `asr` y `diarization` hoy; el backend lo declara como texto libre (síntesis llegará con otro valor). */
 export type ModelKind = string
 
@@ -37,6 +48,13 @@ export interface ModelView {
   reclaimable_bytes?: number | null
   shared_bytes?: number | null
   external: ExternalSource[]
+  /** Códigos ISO 639-1 declarados; vacío en un multilingüe que no los lista. */
+  languages?: string[]
+  /** 'gpu_preferred' (también corre en CPU) o 'cpu_only'. */
+  device?: string
+  license_id?: string | null
+  ram_bytes?: number | null
+  published_quality?: PublishedFigure[]
 }
 
 export interface DiskUsage {
@@ -201,7 +219,28 @@ function isModelView(value: unknown): value is ModelView {
     Array.isArray(value.external) &&
     value.external.every(
       (entry) => isRecord(entry) && typeof entry.origin === 'string',
-    )
+    ) &&
+    (value.languages === undefined ||
+      (Array.isArray(value.languages) &&
+        value.languages.every((code) => typeof code === 'string'))) &&
+    (value.device === undefined || typeof value.device === 'string') &&
+    (value.license_id === undefined || isNullableString(value.license_id)) &&
+    (value.ram_bytes === undefined || isNullableNumber(value.ram_bytes)) &&
+    (value.published_quality === undefined ||
+      (Array.isArray(value.published_quality) &&
+        value.published_quality.every(isPublishedFigure)))
+  )
+}
+
+function isPublishedFigure(value: unknown): value is PublishedFigure {
+  return (
+    isRecord(value) &&
+    typeof value.metric === 'string' &&
+    typeof value.value === 'number' &&
+    typeof value.dataset === 'string' &&
+    typeof value.language === 'string' &&
+    typeof value.source_url === 'string' &&
+    typeof value.note === 'string'
   )
 }
 

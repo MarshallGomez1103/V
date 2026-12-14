@@ -13,6 +13,7 @@ from voz.application.ports.disk_space import DiskLocation, DiskSpacePort
 from voz.application.ports.external_models import ExternalModelSource
 from voz.application.ports.transcription_job_selection import JobSelection
 from voz.domain.entities.model_descriptor import ModelDescriptor
+from voz.domain.entities.processing_profile import DevicePreference
 from voz.domain.entities.synthesis_job import SynthesisJob
 from voz.domain.entities.transcription_job import TranscriptionJob
 
@@ -45,6 +46,23 @@ class CatalogItem(Protocol):
 
     @property
     def runtime_available(self) -> bool: ...
+    @property
+    def languages(self) -> tuple[str, ...]:
+        """ISO 639-1 codes the entry declares; empty when it lists none."""
+        ...
+
+    @property
+    def license_id(self) -> str | None:
+        """One SPDX identifier for the weights, or ``None``."""
+        ...
+
+    @property
+    def ram_bytes(self) -> int | None:
+        """Measured peak memory, only where a measurement exists."""
+        ...
+
+    @property
+    def published_quality(self) -> tuple[PublishedFigure, ...]: ...
 
 
 class ModelCatalog(Protocol):
@@ -93,6 +111,20 @@ class ModelManagementError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class PublishedFigure:
+    """An error rate read in a primary source, for the upstream model."""
+
+    metric: str
+    """``wer`` (word error rate)."""
+    value: float
+    """A fraction: 0.056 is 5.6 %."""
+    dataset: str
+    language: str
+    source_url: str
+    note: str
+
+
+@dataclass(frozen=True, slots=True)
 class ExternalOrigin:
     origin: str
 
@@ -124,6 +156,13 @@ class ModelStatus:
     """``disk_bytes - reclaimable_bytes``: the model's size that deleting would not
     free because another copy (e.g. Buzz) still holds it."""
     external: tuple[ExternalOrigin, ...]
+    languages: tuple[str, ...] = ()
+    """Declared ISO 639-1 codes; empty with ``multilingual`` means not listed."""
+    device: str = "cpu_only"
+    """``gpu_preferred`` (also runs on CPU) or ``cpu_only``."""
+    license_id: str | None = None
+    ram_bytes: int | None = None
+    published_quality: tuple[PublishedFigure, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,6 +234,15 @@ class ListModels:
                         else max(0, disk_bytes - reclaimable)
                     ),
                     external=tuple(ExternalOrigin(origin) for origin in origins),
+                    languages=tuple(entry.languages),
+                    device=(
+                        DevicePreference.CPU_ONLY
+                        if descriptor.profile is None
+                        else descriptor.profile.device_preference
+                    ).value,
+                    license_id=entry.license_id,
+                    ram_bytes=entry.ram_bytes,
+                    published_quality=tuple(entry.published_quality),
                 )
             )
         # ponytail: models share the data volume with originals/derivatives.

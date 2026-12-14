@@ -13,6 +13,14 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Model Manager filters: search by name, id or source, and filter by task,
+  language, "runs on" (GPU-accelerated or CPU only), download size, license and
+  installed state, with an "N of M models" count and a clear action. Sort by
+  name, size or published error rate. Multilingual models that do not list a
+  language show as "not verified for this language".
+- `GET /api/models` adds `languages`, `device`, `license_id`, `ram_bytes` and
+  `published_quality`. The only figures are Whisper tiny, base, small and
+  medium on FLEURS Spanish from the Whisper paper, marked as upstream results.
 - Update V from the app: when `main` has new changes, an Update button appears
   in the header. It fast-forwards this folder's git checkout and then offers
   to close V so it opens with the new version. Edited files, local commits or
