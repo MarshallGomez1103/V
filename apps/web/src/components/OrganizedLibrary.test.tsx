@@ -1256,3 +1256,69 @@ it('merges an older project card into a project: it becomes a project and then m
   ])
   expect(onReloadProjects).toHaveBeenCalled()
 })
+
+it('crea subcarpetas dentro de una carpeta, muestra la ruta y no deja borrar una carpeta con subcarpetas', async () => {
+  let currentFolders = [{ id: 'f1', name: 'Curso', upload_project_id: 'p1', parent_id: null as string | null }]
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/library/folders' && init?.method === 'POST') {
+      const body = JSON.parse(init.body as string) as { name: string; parent_id: string | null }
+      const made = { id: 'f2', name: body.name, upload_project_id: 'p2', parent_id: body.parent_id }
+      currentFolders = [...currentFolders, made]
+      return Promise.resolve(new Response(JSON.stringify(made), { status: 201 }))
+    }
+    return Promise.resolve(json({ folders: currentFolders, recordings: [] }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Abrir carpeta Curso' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva subcarpeta' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Nueva subcarpeta' })
+  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Corte 1' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Crear carpeta' }))
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Corte 1' })).toBeDefined())
+  const post = fetchMock.mock.calls.find(([url, init]) => url === '/api/library/folders' && init?.method === 'POST')
+  expect(JSON.parse(post?.[1]?.body as string)).toEqual({ name: 'Corte 1', parent_id: 'f1' })
+  const crumbs = within(screen.getByRole('navigation', { name: 'Ruta de navegación' }))
+  fireEvent.click(crumbs.getByText('Curso'))
+  expect(await screen.findByRole('button', { name: 'Abrir carpeta Corte 1' })).toBeDefined()
+  // Home only lists top-level folders.
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Ruta de navegación' })).getByText('Inicio'))
+  await screen.findByRole('button', { name: 'Abrir carpeta Curso' })
+  expect(screen.queryByRole('button', { name: 'Abrir carpeta Corte 1' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir carpeta Curso' }))
+  await pickMenuItem('Más acciones de la carpeta', 'Eliminar carpeta')
+  const remove = await screen.findByRole('dialog', { name: 'Eliminar carpeta «Curso»' })
+  expect(within(remove).getByText(/tiene subcarpetas/)).toBeDefined()
+  expect(within(remove).getByRole<HTMLButtonElement>('button', { name: 'Eliminar carpeta' }).disabled).toBe(true)
+})
+
+it('mueve una subcarpeta al nivel principal sin ofrecer moverla dentro de sí misma', async () => {
+  let currentFolders = [
+    { id: 'f1', name: 'Curso', upload_project_id: 'p1', parent_id: null as string | null },
+    { id: 'f2', name: 'Corte', upload_project_id: 'p2', parent_id: 'f1' as string | null },
+    { id: 'f3', name: 'Clase', upload_project_id: 'p3', parent_id: 'f2' as string | null },
+  ]
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/library/folders/f2' && init?.method === 'PATCH') {
+      const body = JSON.parse(init.body as string) as { parent_id: string | null }
+      currentFolders = currentFolders.map((item) => item.id === 'f2' ? { ...item, parent_id: body.parent_id } : item)
+      return Promise.resolve(json(currentFolders.find((item) => item.id === 'f2')))
+    }
+    return Promise.resolve(json({ folders: currentFolders, recordings: [] }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} initialFolderId="f2" />)
+  await screen.findByRole('heading', { level: 1, name: 'Corte' })
+  await pickMenuItem('Más acciones de la carpeta', 'Mover carpeta')
+  const dialog = await screen.findByRole('dialog', { name: 'Mover «Corte»' })
+  const select = within(dialog).getByRole('combobox', { name: 'Mover a' })
+  const options = within(select).getAllByRole('option').map((item) => item.textContent)
+  expect(options).toContain('Mis carpetas (nivel principal)')
+  expect(options).not.toContain('Curso / Corte / Clase')
+  expect(options).not.toContain('Curso')
+  fireEvent.change(select, { target: { value: 'top' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Mover' }))
+  await screen.findByText('«Corte» ahora está en Mis carpetas (nivel principal)')
+  const patch = fetchMock.mock.calls.find(([url, init]) => url === '/api/library/folders/f2' && init?.method === 'PATCH')
+  expect(JSON.parse(patch?.[1]?.body as string)).toEqual({ parent_id: null })
+})

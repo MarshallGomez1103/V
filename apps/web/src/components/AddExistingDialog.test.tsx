@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { LibraryFolder, OrganizedRecording } from '../api/organizedLibrary'
 import { AddExistingDialog } from './AddExistingDialog'
 
-const target: LibraryFolder = { id: 'f1', name: 'Clases', upload_project_id: 'pu1' }
-const folders: LibraryFolder[] = [target, { id: 'f2', name: 'Entrevistas', upload_project_id: 'pu2' }]
+const target: LibraryFolder = { id: 'f1', name: 'Clases', upload_project_id: 'pu1', parent_id: null }
+const folders: LibraryFolder[] = [target, { id: 'f2', name: 'Entrevistas', upload_project_id: 'pu2', parent_id: null }]
 const rec = (n: number, filename: string, folder_id: string | null): OrganizedRecording => ({
   media_asset_id: 'm' + n, project_id: 'p' + n, project_name: 'P' + n, filename, media_type: 'audio',
   duration_ms: 1000, created_at: '2026-11-01', folder_id, latest_job: null,

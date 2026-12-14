@@ -668,7 +668,7 @@ verification implemented (S19.05) and the MCP server pending; ADR-0012 is
 **Proposed**.
 
 - [x] **S19.01** Add nested folders inside a project: domain, migration with a backup before migrating, and API. Delivered as subfolders of library folders ([ADR-0016](docs/adr/0016-library-folders.md), migration `0013_library_subfolders`).
-- [ ] **S19.02** Show the folder tree in the project screen: create, rename and move, with keyboard use.
+- [x] **S19.02** Show the folder tree in the project screen: create, rename and move, with keyboard use. Delivered in the library: subfolders inside each folder, the path in the breadcrumb, and a "Move folder" dialog that never offers a place inside the folder itself or deeper than five levels.
 - [x] **S19.03** Expose catalog metadata (languages, size, device, license) from `GET /api/models`.
 - [x] **S19.04** Add search and filters to the Model Manager without calling any model "best" without measurement.
 - [x] **S19.05** Verify a transcript against versioned JSON policies with deterministic checks, through the API; the transcript text is never rewritten.

@@ -18,6 +18,10 @@ former product name VOZ where they describe it.
   with `parent_id`, and every folder in `GET /api/library/organized` reports its
   `parent_id`. Names only need to be unique inside the same parent. Migration
   `0013_library_subfolders` keeps every existing folder at the top level.
+- The library screen shows a folder's subfolders, creates one with "Nueva
+  subcarpeta", moves a folder with "Mover carpeta" and shows the whole path in
+  the breadcrumb. Home lists only top-level folders, and a folder with
+  subfolders asks to move or delete them before it can be deleted.
 - Transcript verification: `GET /api/transcripts/{id}/verification` checks a
   transcript against a JSON policy (long gaps without text, doubtful speech,
   repeated lines, impossible speaker turns, speaker count, language) and

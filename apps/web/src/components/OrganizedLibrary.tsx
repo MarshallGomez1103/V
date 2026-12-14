@@ -2,12 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type D
 import { Breadcrumb, BreadcrumbItem, Button, FileUploaderDropContainer, Modal, OverflowMenu, OverflowMenuItem, ProgressBar, Select, SelectItem, TextInput } from '@carbon/react'
 import { Add } from '@carbon/icons-react'
 
-import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedRecording, type OrganizedSnapshot } from '../api/organizedLibrary'
+import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, moveLibraryFolder, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedRecording, type OrganizedSnapshot } from '../api/organizedLibrary'
 import { describeUploadError, uploadMedia, UploadError } from '../api/media'
 import { deleteProject, type LibraryItem } from '../api/library'
 import { ProjectError } from '../api/projects'
 import type { LibraryState } from '../hooks/useLibrary'
 import { translateCode, useI18n } from '../i18n/i18n'
+import { canHoldSubfolder, childrenOf, moveTargets, pathName, pathOf } from '../lib/folderTree'
 import { importedFromRecording } from '../lib/recordingImport'
 import type { TrimRange } from '../lib/trimRange'
 import { Busy } from './Busy'
@@ -30,6 +31,8 @@ const RECORDINGS_TYPE = 'application/x-voz-recordings'
 const NEW_PROJECT = 'new'
 // Select values for older projects (not folders yet) start with this prefix, then the project id.
 const OLDER = 'p:'
+// Select value of the folder move dialog for the top level.
+const TOP = 'top'
 // Errors of the project API (deleting a loose recording) are kept with this prefix: they have their own messages.
 const PROJECT_ERROR = 'project:'
 
@@ -56,7 +59,8 @@ interface Props {
 
 // A merge source is a library project (folderId) or an older project that becomes one first (projectId).
 type Dialog =
-  | { kind: 'create'; moveIds?: string[] }
+  | { kind: 'create'; moveIds?: string[]; parentId?: string }
+  | { kind: 'moveFolder'; folder: LibraryFolder }
   | { kind: 'rename'; folder: LibraryFolder }
   | { kind: 'delete'; folder: LibraryFolder }
   | { kind: 'merge'; from: { folderId: string | null; projectId: string; name: string } }
@@ -203,7 +207,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   }) : []
   // Everything audios or projects can go into: library projects, then the older projects Home draws as cards.
   const destinations = (exceptFolder: string | null, exceptProject: string | null) => [
-    ...(snapshot?.folders ?? []).filter((item) => item.id !== exceptFolder).map((item) => ({ value: item.id, name: item.name })),
+    ...(snapshot?.folders ?? []).filter((item) => item.id !== exceptFolder).map((item) => ({ value: item.id, name: pathName(snapshot?.folders ?? [], item.id) })),
     ...otherProjects.filter((item) => item.project_id !== exceptProject).map((item) => ({ value: OLDER + item.project_id, name: item.name })),
   ]
   // An older project becomes a library project (same project, nothing copied) the moment it is used as a destination.
@@ -247,8 +251,17 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
         const source = from.folderId ?? (await adoptProject(from.projectId)).id
         await mergeLibraryFolders(source, await folderOf(mergeTarget))
       }, () => { changeFolder(null); setDialog(null); setMoved(t('organized.merged', { from: from.name, to: targetName })); onReloadProjects?.() })
+    } else if (current.kind === 'moveFolder') {
+      if (mergeTarget === '') return
+      const target = mergeTarget === TOP ? null : mergeTarget
+      const to = target === null ? t('organized.folder.move.top') : pathName(snapshot?.folders ?? [], target)
+      const { folder } = current
+      void perform(async () => { await moveLibraryFolder(folder.id, target) }, () => { setDialog(null); setMoved(t('organized.folder.moved', { name: folder.name, to })) })
     } else if (current.kind === 'delete') {
-      void perform(() => deleteLibraryFolder(current.folder.id), () => { setDialog(null); changeFolder(null); onReloadProjects?.() })
+      // Deleting the open folder goes up one level; deleting a subfolder card keeps the current view.
+      const { folder } = current
+      const leaving = folder.id === folderId
+      void perform(() => deleteLibraryFolder(folder.id), () => { setDialog(null); if (leaving) changeFolder(folder.parent_id); onReloadProjects?.() })
     } else if (current.kind === 'deleteRecording') {
       // The recording is the only one of its project, so the project goes with it (same guarded delete as Home had).
       const { recording } = current
@@ -264,7 +277,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       void acceptSuggestion(projectName, moveIds).then((ok) => { if (ok) { setDialog(null); setSelected([]); setMoved(tn('organized.moved', moveIds.length, { name: projectName })) } })
     } else if (!invalidName) {
       void perform(async () => {
-        const folder = await saveLibraryFolder(name.trim(), current.kind === 'rename' ? current.folder.id : undefined)
+        const folder = await saveLibraryFolder(name.trim(), current.kind === 'rename' ? current.folder.id : undefined, current.kind === 'create' ? current.parentId ?? null : undefined)
         // The list must already know the new folder before it is opened.
         if (current.kind === 'create') { await reload(); changeFolder(folder.id) }
       }, () => { setDialog(null) })
@@ -319,6 +332,16 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       if (!dropBlocked) void importFiles(Array.from(event.dataTransfer.files), activeFolder)
     },
   } : {}
+
+  // The same menu on every folder card, at the top level and inside a folder.
+  const folderActions = (folder: LibraryFolder): RowAction[] => [
+    { id: 'rename', label: t('lib.rename'), onClick: () => { openDialog({ kind: 'rename', folder }) } },
+    { id: 'move', label: t('organized.folder.move'), onClick: () => { openDialog({ kind: 'moveFolder', folder }) } },
+    { id: 'merge', label: t('organized.merge'), onClick: () => { openDialog({ kind: 'merge', from: { folderId: folder.id, projectId: folder.upload_project_id, name: folder.name } }) } },
+    { id: 'delete', label: t('lib.delete'), danger: true, onClick: () => { openDialog({ kind: 'delete', folder }) } },
+  ]
+  const subfolders = snapshot && folderId !== null ? childrenOf(snapshot.folders, folderId) : []
+  const hasSubfolders = (folder: LibraryFolder) => snapshot !== null && childrenOf(snapshot.folders, folder.id).length > 0
 
   const transcribeOne = onTranscribe
     ? (row: RecordingRow) => { onTranscribe(importedFromRecording(row, { id: row.project_id, name: row.project_name })) }
@@ -385,18 +408,14 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
             actions={<Button size="md" kind="secondary" disabled={uploading} renderIcon={Add} onClick={() => { openDialog({ kind: 'create' }) }}>{t('organized.new')}</Button>}>
             {snapshot.folders.length > 0 || otherProjects.length > 0 ? (
               <div className="voz-organized__folders">
-                {snapshot.folders.map((folder) => {
+                {childrenOf(snapshot.folders, null).map((folder) => {
                   const own = snapshot.recordings.filter((item) => item.folder_id === folder.id)
                   return (
                     <CollectionCard key={folder.id} name={folder.name} count={own.length} done={doneCount(own)}
                       openLabel={t('organized.folder.open', { name: folder.name })}
                       onOpen={() => { changeFolder(folder.id) }}
                       target={dropFolder === folder.id}
-                      actions={[
-                        { id: 'rename', label: t('lib.rename'), onClick: () => { openDialog({ kind: 'rename', folder }) } },
-                        { id: 'merge', label: t('organized.merge'), onClick: () => { openDialog({ kind: 'merge', from: { folderId: folder.id, projectId: folder.upload_project_id, name: folder.name } }) } },
-                        { id: 'delete', label: t('lib.delete'), danger: true, onClick: () => { openDialog({ kind: 'delete', folder }) } },
-                      ]}
+                      actions={folderActions(folder)}
                       onDragOver={(event) => { if (carriesRecordings(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDropFolder(folder.id) } }}
                       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropFolder((current) => current === folder.id ? null : current) }}
                       onDrop={(event) => { dropRecordings(event, folder) }} />
@@ -432,7 +451,9 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
         <div className="voz-organized">
           <Breadcrumb aria-label={t('nav.crumbs')} noTrailingSlash>
             <BreadcrumbItem href="#/" onClick={(event) => { event.preventDefault(); changeFolder(null) }}>{t('work.crumb.home')}</BreadcrumbItem>
-            {activeFolder ? <BreadcrumbItem isCurrentPage>{activeFolder.name}</BreadcrumbItem> : null}
+            {activeFolder ? pathOf(snapshot.folders, activeFolder.id).map((item) => item.id === activeFolder.id
+              ? <BreadcrumbItem key={item.id} isCurrentPage>{item.name}</BreadcrumbItem>
+              : <BreadcrumbItem key={item.id} href={'#/f/' + encodeURIComponent(item.id)} onClick={(event) => { event.preventDefault(); changeFolder(item.id) }}>{item.name}</BreadcrumbItem>) : null}
           </Breadcrumb>
           {missingFolder ? <Notice kind="warning" title={translateCode('organized.error.', 'folder_not_found', 'organized.error.generic')} action={{ label: t('work.crumb.home'), onClick: () => { changeFolder(null) } }} /> : null}
           {activeFolder ? (
@@ -454,12 +475,33 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
                   <OverflowMenu size="md" flipped aria-label={t('organized.more')} iconDescription={t('organized.more')}>
                     <OverflowMenuItem itemText={t('organized.add.open')} disabled={uploading} onClick={() => { setError(null); setAdding(true) }} />
                     <OverflowMenuItem itemText={t('organized.rename')} disabled={uploading} onClick={() => { openDialog({ kind: 'rename', folder: activeFolder }) }} />
+                    <OverflowMenuItem itemText={t('organized.folder.move')} disabled={uploading} onClick={() => { openDialog({ kind: 'moveFolder', folder: activeFolder }) }} />
                     <OverflowMenuItem itemText={t('organized.merge')} disabled={uploading} onClick={() => { openDialog({ kind: 'merge', from: { folderId: activeFolder.id, projectId: activeFolder.upload_project_id, name: activeFolder.name } }) }} />
                     <OverflowMenuItem itemText={t('organized.delete')} disabled={uploading} isDelete hasDivider onClick={() => { openDialog({ kind: 'delete', folder: activeFolder }) }} />
                   </OverflowMenu>
                 </div>
               </header>
               {status}
+              <section className="voz-organized__subfolders" aria-labelledby={id + '-subfolders'}>
+                <div className="voz-organized__subfolders-head">
+                  <h2 id={id + '-subfolders'} className="voz-organized__heading">{t('organized.subfolders.title')}</h2>
+                  {canHoldSubfolder(snapshot.folders, activeFolder.id)
+                    ? <Button size="sm" kind="ghost" renderIcon={Add} disabled={uploading} onClick={() => { openDialog({ kind: 'create', parentId: activeFolder.id }) }}>{t('organized.subfolder.new')}</Button>
+                    : <p className="voz-field-note">{t('organized.subfolder.full')}</p>}
+                </div>
+                {subfolders.length > 0 ? (
+                  <div className="voz-organized__folders">
+                    {subfolders.map((folder) => {
+                      const own = snapshot.recordings.filter((item) => item.folder_id === folder.id)
+                      return (
+                        <CollectionCard key={folder.id} name={folder.name} count={own.length} done={doneCount(own)}
+                          openLabel={t('organized.folder.open', { name: folder.name })}
+                          onOpen={() => { changeFolder(folder.id) }} actions={folderActions(folder)} />
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </section>
               {visible.length > 0 && pending.length === 0 ? <p className="voz-field-note">{t('organized.transcribe.none')}</p> : null}
               {visible.some((item) => trims[item.media_asset_id] !== undefined) ? <p className="voz-field-note">{t('trim.queueNote')}</p> : null}
               {queueScope !== null || visible.some((item) => item.latest_job !== null) ? (
@@ -494,9 +536,9 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
 
       {dialog ? (
         <Modal open size="sm" danger={dialog.kind === 'delete' || dialog.kind === 'deleteRecording'} closeButtonLabel={t('common.close')}
-          modalHeading={dialog.kind === 'delete' ? t('organized.delete.title', { name: dialog.folder.name }) : dialog.kind === 'deleteRecording' ? t('rec.delete.title', { name: dialog.recording.filename }) : dialog.kind === 'merge' ? t('organized.merge.title', { name: dialog.from.name }) : t(dialog.kind === 'create' ? 'organized.new' : 'organized.rename')}
-          primaryButtonText={t(dialog.kind === 'delete' ? 'organized.delete.confirm' : dialog.kind === 'deleteRecording' ? 'rec.delete' : dialog.kind === 'merge' ? 'organized.merge.confirm' : dialog.kind === 'create' ? 'organized.create' : 'lib.rename.save')}
-          secondaryButtonText={t('common.cancel')} primaryButtonDisabled={busy || (dialog.kind === 'merge' ? mergeTarget === '' : dialog.kind !== 'delete' && dialog.kind !== 'deleteRecording' && invalidName)}
+          modalHeading={dialog.kind === 'delete' ? t('organized.delete.title', { name: dialog.folder.name }) : dialog.kind === 'deleteRecording' ? t('rec.delete.title', { name: dialog.recording.filename }) : dialog.kind === 'merge' ? t('organized.merge.title', { name: dialog.from.name }) : dialog.kind === 'moveFolder' ? t('organized.folder.move.title', { name: dialog.folder.name }) : t(dialog.kind === 'create' ? (dialog.parentId ? 'organized.subfolder.new' : 'organized.new') : 'organized.rename')}
+          primaryButtonText={t(dialog.kind === 'delete' ? 'organized.delete.confirm' : dialog.kind === 'deleteRecording' ? 'rec.delete' : dialog.kind === 'merge' ? 'organized.merge.confirm' : dialog.kind === 'moveFolder' ? 'organized.folder.move.confirm' : dialog.kind === 'create' ? 'organized.create' : 'lib.rename.save')}
+          secondaryButtonText={t('common.cancel')} primaryButtonDisabled={busy || (dialog.kind === 'merge' || dialog.kind === 'moveFolder' ? mergeTarget === '' : dialog.kind === 'delete' ? hasSubfolders(dialog.folder) : dialog.kind !== 'deleteRecording' && invalidName)}
           onRequestClose={() => { if (!busyRef.current) { setDialog(null); setError(null) } }}
           onRequestSubmit={() => { submit(dialog) }}>
           {dialog.kind === 'merge' ? <>
@@ -505,7 +547,16 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
               <SelectItem value="" text={t('organized.destination')} />
               {destinations(dialog.from.folderId, dialog.from.projectId).map((item) => <SelectItem key={item.value} value={item.value} text={item.name} />)}
             </Select>
-          </> : dialog.kind === 'delete' ? <p>{t('organized.delete.body')}</p>
+          </> : dialog.kind === 'moveFolder' ? <>
+            <p>{t('organized.folder.move.body')}</p>
+            {dialog.folder.parent_id === null && moveTargets(snapshot?.folders ?? [], dialog.folder.id).length === 0
+              ? <p className="voz-field-note">{t('organized.folder.move.none')}</p>
+              : <Select id={id + '-move-folder'} labelText={t('organized.folder.move.target')} value={mergeTarget} onChange={(event) => { setMergeTarget(event.target.value) }}>
+                <SelectItem value="" text={t('organized.destination')} />
+                {dialog.folder.parent_id !== null ? <SelectItem value={TOP} text={t('organized.folder.move.top')} /> : null}
+                {moveTargets(snapshot?.folders ?? [], dialog.folder.id).map((item) => <SelectItem key={item.id} value={item.id} text={pathName(snapshot?.folders ?? [], item.id)} />)}
+              </Select>}
+          </> : dialog.kind === 'delete' ? <p>{t(hasSubfolders(dialog.folder) ? 'organized.delete.blocked' : 'organized.delete.body')}</p>
             : dialog.kind === 'deleteRecording' ? <p>{t('rec.delete.body')}</p>
               : <TextInput id={id + '-name'} labelText={t('lib.rename.label')} value={name} maxLength={200} data-modal-primary-focus onChange={(event) => { setName(event.target.value) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (!invalidName) submit(dialog) } }} />}
           {errorNotice(false)}
