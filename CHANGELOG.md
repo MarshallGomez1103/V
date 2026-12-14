@@ -13,6 +13,12 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Transcript verification: `GET /api/transcripts/{id}/verification` checks a
+  transcript against a JSON policy (long gaps without text, doubtful speech,
+  repeated lines, impossible speaker turns, speaker count, language) and
+  reports each finding with its segments. A built-in `default` policy works
+  with no setup; others are saved under `/api/verification/policies`. The
+  checks are deterministic and never change the transcript (ADR-0014).
 - Update V from the app: when `main` has new changes, an Update button appears
   in the header. It fast-forwards this folder's git checkout and then offers
   to close V so it opens with the new version. Edited files, local commits or
