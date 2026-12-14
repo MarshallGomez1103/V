@@ -34,12 +34,22 @@ import {
   type TaskView,
 } from '../api/models'
 import { isActiveTask, useModelTasks } from '../hooks/useModelTasks'
-import { translate, useI18n, type Translate } from '../i18n/i18n'
+import { localeOf, translate, useI18n, type Translate } from '../i18n/i18n'
 import type { MessageKey } from '../i18n/messages'
 import { formatBytes } from '../lib/formatBytes'
+import {
+  applyModelFilters,
+  figureFor,
+  filterOptions,
+  languageMatch,
+  NO_FILTERS,
+  type ModelFilters,
+} from '../lib/modelFilters'
 import { compareModelIds } from '../lib/modelOrder'
+import { useLanguageName } from '../hooks/useLanguageName'
 import { AddModelDialog } from './AddModelDialog'
 import { Busy } from './Busy'
+import { ModelFiltersBar } from './ModelFiltersBar'
 import { Term } from './Hint'
 import { Notice } from './Notice'
 import { nextSort, sortCells, sortLabel, type ColumnSort } from './tableSort'
@@ -289,6 +299,10 @@ interface ModelCellProps {
   model: ModelView
   task: TaskView | undefined
   notice: string | undefined
+  /** Idioma elegido en el filtro, para avisar de una coincidencia débil. */
+  language?: string
+  /** Al ordenar por cifra publicada: el idioma de esa cifra. */
+  figureLanguage?: string | null
   busy: boolean
   onImport: () => void
   onDownload: () => void
@@ -326,8 +340,19 @@ function StatusTag({ model }: { model: ModelView }) {
   )
 }
 
-function NameCell({ model, task, notice }: Pick<ModelCellProps, 'model' | 'task' | 'notice'>) {
-  const { t } = useI18n()
+function NameCell({
+  model,
+  task,
+  notice,
+  language = '',
+  figureLanguage = null,
+}: Pick<ModelCellProps, 'model' | 'task' | 'notice' | 'language' | 'figureLanguage'>) {
+  const { t, lang } = useI18n()
+  const languageName = useLanguageName()
+  const percent = new Intl.NumberFormat(localeOf(lang), {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  })
   // La capacidad principal ya da nombre a la sección: aquí solo lo que añade.
   const capabilities = capabilityLabels(model, t, modelGroup(model))
   const failure =
@@ -356,6 +381,26 @@ function NameCell({ model, task, notice }: Pick<ModelCellProps, 'model' | 'task'
         <span className="voz-model__sub">
           {t('mm.cap.list', { list: capabilities.join(' · ') })}
         </span>
+      ) : null}
+      {language !== '' && languageMatch(model, language) === 'multilingual' ? (
+        <span className="voz-model__sub">{t('mmf.weak')}</span>
+      ) : null}
+      {(model.published_quality ?? []).map((figure) => (
+        <span className="voz-model__sub" key={figure.dataset + figure.language + figure.metric}>
+          {t('mmf.figure', {
+            value: percent.format(figure.value),
+            dataset: figure.dataset,
+            language: languageName(figure.language),
+          })}{' '}
+          {figure.source_url.startsWith('https://') ? (
+            <a href={figure.source_url} target="_blank" rel="noreferrer">
+              {t('mmf.figure.source')}
+            </a>
+          ) : null}
+        </span>
+      ))}
+      {figureLanguage !== null && figureFor(model, figureLanguage) === null ? (
+        <span className="voz-model__sub">{t('mmf.figure.none')}</span>
       ) : null}
       {failure ? (
         <span className="voz-model__error" role="alert">
@@ -454,6 +499,8 @@ function ActionsCell({
 
 interface ModelTableProps {
   label: string
+  language: string
+  figureLanguage: string | null
   onCancel: (task: TaskView) => void
   models: ModelView[]
   latest: Map<string, TaskView>
@@ -466,6 +513,8 @@ interface ModelTableProps {
 
 function ModelTable({
   label,
+  language,
+  figureLanguage,
   models,
   latest,
   notices,
@@ -535,7 +584,13 @@ function ModelTable({
               return (
                 <TableRow key={model.key}>
                   <TableCell>
-                    <NameCell model={model} task={task} notice={notices[model.key]} />
+                    <NameCell
+                      model={model}
+                      task={task}
+                      notice={notices[model.key]}
+                      language={language}
+                      figureLanguage={figureLanguage}
+                    />
                   </TableCell>
                   <TableCell>
                     <StatusTag model={model} />
@@ -607,7 +662,8 @@ function ModelGroupSection({
 }
 
 export function ModelManager({ onModelsChanged }: ModelManagerProps) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const [filters, setFilters] = useState<ModelFilters>(NO_FILTERS)
   const [state, setState] = useState<LoadState>({ phase: 'loading' })
   const [reload, setReload] = useState(0)
   const [dialog, setDialog] = useState<DialogState | null>(null)
@@ -692,14 +748,19 @@ export function ModelManager({ onModelsChanged }: ModelManagerProps) {
   const latest = latestByModel(tasks)
   const polling = tasks.some(isActiveTask)
   const models = state.phase === 'ready' ? state.payload.models : []
+  const figureLanguage = filters.language === '' ? lang : filters.language
+  const visible = applyModelFilters(models, filters, compareModels, figureLanguage)
+  const options = filterOptions(models)
   const groups = MODEL_GROUPS.map((group) => ({
     group,
-    list: models.filter((m) => modelGroup(m) === group).sort(compareModels),
+    list: visible.filter((m) => modelGroup(m) === group),
   })).filter(({ list }) => list.length > 0)
 
   const renderTable = (label: string, list: ModelView[]) => (
     <ModelTable
       label={label}
+      language={filters.language}
+      figureLanguage={filters.sort === 'figure' ? figureLanguage : null}
       models={list}
       latest={latest}
       notices={notices}
@@ -752,6 +813,27 @@ export function ModelManager({ onModelsChanged }: ModelManagerProps) {
                 : formatBytes(state.payload.disk.free_bytes)}
             </strong>
           </p>
+          <ModelFiltersBar
+            filters={filters}
+            onChange={setFilters}
+            languages={options.languages}
+            licenseIds={options.licenseIds}
+            shown={visible.length}
+            total={models.length}
+            figureLanguage={figureLanguage}
+          />
+          {models.length > 0 && visible.length === 0 ? (
+            <Notice
+              kind="info"
+              title={t('mmf.empty.title')}
+              action={{
+                label: t('mmf.clear'),
+                onClick: () => {
+                  setFilters({ ...NO_FILTERS, sort: filters.sort })
+                },
+              }}
+            />
+          ) : null}
           {tasksError && polling ? (
             <Notice
               kind="error"

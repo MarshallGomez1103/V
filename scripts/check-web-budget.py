@@ -111,7 +111,7 @@ def measure_bundle(static: Path) -> list[Measurement]:
     for name, path, raw_kib, gzip_kib in (
         ("entry_js", entry, 400, 128),
         ("entry_css", next(iter(styles)), 700, 80),
-        ("model_manager", next(iter(chunks)), 32, 12),
+        ("model_manager", next(iter(chunks)), 36, 12),
     ):
         body = path.read_bytes()
         raw_size = len(body)

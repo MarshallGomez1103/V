@@ -648,6 +648,7 @@ class CustomModelStore:
                 len(cast(list[str], metadata["languages"])) > 1,
                 kind="tts" if descriptor.provider_id == "sherpa-onnx-tts" else "asr",
                 runtime_available=self._runtime_available(descriptor.provider_id),
+                languages=tuple(cast(list[str], metadata["languages"])),
             )
             for descriptor, metadata in self._records()
         )

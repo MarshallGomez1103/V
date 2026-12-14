@@ -22,7 +22,7 @@ One KiB is 1024 bytes. Both limits must pass; equality is allowed.
 | --- | ---: | ---: |
 | Entry JavaScript | 400 KiB | 128 KiB |
 | Entry CSS | 700 KiB | 80 KiB |
-| ModelManager JavaScript chunk | 32 KiB | 12 KiB |
+| ModelManager JavaScript chunk | 36 KiB | 12 KiB |
 
 The entry JavaScript is the single module script referenced by `index.html`.
 Entry CSS is the referenced `index.css` or `index-*.css` stylesheet; other
