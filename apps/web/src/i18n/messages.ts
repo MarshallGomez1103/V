@@ -3,6 +3,7 @@ import { endpoints } from './messages/endpoints'
 import { errors } from './messages/errors'
 import { job } from './messages/job'
 import { library } from './messages/library'
+import { live } from './messages/live'
 import { models } from './messages/models'
 import { organizedLibrary } from './messages/organizedLibrary'
 import { shell } from './messages/shell'
@@ -31,6 +32,7 @@ export const MESSAGES = {
   ...endpoints,
   ...speak,
   ...speakHistory,
+  ...live,
   ...errors,
 } as const
 

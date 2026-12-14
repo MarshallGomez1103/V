@@ -39,6 +39,7 @@ from voz.application.ports.transcription_options import (
 from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.voice import Voice
 from voz.infrastructure.asr.catalog import faster_whisper_catalog
+from voz.infrastructure.asr.live_session import LiveModel
 from voz.infrastructure.asr.sherpa_onnx_options import (
     SHERPA_ONNX_CAPABILITIES,
     SHERPA_ONNX_PROFILE,
@@ -660,6 +661,28 @@ class CustomModelStore:
             for descriptor, _ in self._records()
             if descriptor.supports(capability)
         )
+
+    def live_models(self) -> tuple[LiveModel, ...]:
+        """Imported sherpa-onnx speech models that live transcription can load."""
+        models: list[LiveModel] = []
+        for descriptor, metadata in self._records():
+            family = metadata["family"]
+            if descriptor.provider_id != "sherpa-onnx-asr" or not isinstance(
+                family, str
+            ):
+                continue
+            try:
+                files = model_files(
+                    self._files.resolve_path(descriptor),
+                    family,
+                    cast(dict[str, str], metadata["file_roles"]),
+                )
+            except (CustomModelError, OSError, ValueError):
+                continue
+            models.append(
+                LiveModel(descriptor.model_id, descriptor.display_name, family, files)
+            )
+        return tuple(models)
 
     def manifest(self, model_id: str) -> TtsModelManifest | None:
         for descriptor, metadata in self._records():

@@ -121,7 +121,7 @@ describe('App', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Inicio', 'Transcribir', 'Voz', 'Modelos', 'Proveedores cloud'])
+    ).toEqual(['Inicio', 'Transcribir', 'En vivo', 'Voz', 'Modelos', 'Proveedores cloud'])
     expect(
       within(nav).getByRole('link', { name: 'Inicio' }).getAttribute('aria-current'),
     ).toBe('page')

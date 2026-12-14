@@ -30,6 +30,9 @@ const ProjectScreen = lazy(() =>
 const NewTranscription = lazy(() =>
   import('./components/NewTranscription').then((m) => ({ default: m.NewTranscription })),
 )
+const LiveWorkspace = lazy(() =>
+  import('./components/LiveWorkspace').then((m) => ({ default: m.LiveWorkspace })),
+)
 const SpeakWorkspace = lazy(() =>
   import('./components/SpeakWorkspace').then((m) => ({ default: m.SpeakWorkspace })),
 )
@@ -40,11 +43,12 @@ const ProvidersSettings = lazy(() =>
   import('./components/ProvidersSettings').then((m) => ({ default: m.ProvidersSettings })),
 )
 
-type PageName = 'home' | 'nueva' | 'speak' | 'modelos' | 'proveedores'
+type PageName = 'home' | 'nueva' | 'vivo' | 'speak' | 'modelos' | 'proveedores'
 
 const PAGE_KEYS: Record<PageName, { title: MessageKey; description: MessageKey }> = {
   home: { title: 'page.inicio.title', description: 'page.inicio.description' },
   nueva: { title: 'page.transcribir.title', description: 'page.transcribir.description' },
+  vivo: { title: 'page.vivo.title', description: 'page.vivo.description' },
   speak: { title: 'page.speak.title', description: 'page.speak.description' },
   modelos: { title: 'page.modelos.title', description: 'page.modelos.description' },
   proveedores: {
@@ -115,15 +119,23 @@ export function App() {
   }, [])
   // Voz/Modelos/Proveedores se montan en la primera visita y luego se conservan ocultos
   // (el texto escrito en Voz sobrevive a un paso por Modelos).
-  const [visited, setVisited] = useState({ nueva: false, speak: false, modelos: false, proveedores: false })
+  const [visited, setVisited] = useState({
+    nueva: false,
+    vivo: false,
+    speak: false,
+    modelos: false,
+    proveedores: false,
+  })
   if (
     (route.name === 'nueva' && !visited.nueva) ||
+    (route.name === 'vivo' && !visited.vivo) ||
     (route.name === 'speak' && !visited.speak) ||
     (route.name === 'modelos' && !visited.modelos) ||
     (route.name === 'proveedores' && !visited.proveedores)
   ) {
     setVisited({
       nueva: visited.nueva || route.name === 'nueva',
+      vivo: visited.vivo || route.name === 'vivo',
       speak: visited.speak || route.name === 'speak',
       modelos: visited.modelos || route.name === 'modelos',
       proveedores: visited.proveedores || route.name === 'proveedores',
@@ -291,6 +303,25 @@ export function App() {
             />
           </Suspense>
         ) : null}
+
+        <div hidden={route.name !== 'vivo'}>
+          <Grid narrow className="voz-grid">
+            <Column sm={4} md={8} lg={16}>
+              <PageHeader page="vivo" />
+              {visited.vivo ? (
+                <Suspense fallback={<Busy description={t('common.loading')} />}>
+                  <LiveWorkspace
+                    active={route.name === 'vivo'}
+                    modelsVersion={modelsVersion}
+                    onOpenModels={() => {
+                      goTo({ name: 'modelos' })
+                    }}
+                  />
+                </Suspense>
+              ) : null}
+            </Column>
+          </Grid>
+        </div>
 
         <div hidden={route.name !== 'speak'}>
           <Grid narrow className="voz-grid">

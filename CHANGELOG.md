@@ -21,6 +21,10 @@ former product name VOZ where they describe it.
 - `GET /api/models` adds `languages`, `device`, `license_id`, `ram_bytes` and
   `published_quality`. The only figures are Whisper tiny, base, small and
   medium on FLEURS Spanish from the Whisper paper, marked as upstream results.
+- Live transcription: a new **En vivo** page listens to the microphone and
+  shows the text while you speak, with an imported Parakeet (or Whisper)
+  sherpa-onnx model. Each pause closes a line; copy or download the text.
+  Everything runs on this computer (ADR-0017).
 - Update V from the app: when `main` has new changes, an Update button appears
   in the header. It fast-forwards this folder's git checkout and then offers
   to close V so it opens with the new version. Edited files, local commits or
