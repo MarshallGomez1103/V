@@ -120,8 +120,9 @@ def test_one_session_at_a_time_and_unknown_ids(client: TestClient) -> None:
         (b"\x00", AUDIO),
         (b"", AUDIO),
     ],
+    ids=["text", "no-type", "too-long", "odd", "empty"],
 )
-def test_rejects_audio_that_is_not_short_pcm(
+def test_rejects_bad_audio(
     client: TestClient, body: bytes, headers: dict[str, str]
 ) -> None:
     session = start(client)

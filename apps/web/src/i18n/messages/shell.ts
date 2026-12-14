@@ -10,6 +10,7 @@ export const shell = {
   'nav.menu': ['Menú de secciones', 'Sections menu'],
   'nav.home': ['V, ir al inicio', 'V, go to the home page'],
   'nav.transcribir': ['Transcribir', 'Transcribe'],
+  'nav.vivo': ['En vivo', 'Live'],
   'nav.voz': ['Voz', 'Speak'],
   'nav.modelos': ['Modelos', 'Models'],
   'nav.proveedores': ['Proveedores cloud', 'Cloud providers'],
@@ -23,6 +24,11 @@ export const shell = {
   'page.transcribir.one.description': [
     'Elige el motor, el tramo y si quieres separar hablantes. El audio ya está en V: no se vuelve a importar.',
     'Pick the engine, the range and whether to separate speakers. The recording is already in V: it is not imported again.',
+  ],
+  'page.vivo.title': ['Transcribir en vivo', 'Live transcription'],
+  'page.vivo.description': [
+    'Habla al micrófono y mira el texto mientras hablas. Todo se queda en este equipo.',
+    'Speak into the microphone and watch the text as you talk. Everything stays on this computer.',
   ],
   'page.speak.title': ['Texto a voz', 'Text to speech'],
   'page.speak.description': [

@@ -13,6 +13,10 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Live transcription: a new **En vivo** page listens to the microphone and
+  shows the text while you speak, with an imported Parakeet (or Whisper)
+  sherpa-onnx model. Each pause closes a line; copy or download the text.
+  Everything runs on this computer (ADR-0017).
 - Projects in the library: group recordings from any import into named
   projects, move them with a button or by dragging, and open a project to see
   its recordings. Moving a recording never copies, moves or deletes its file.

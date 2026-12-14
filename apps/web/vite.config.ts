@@ -14,6 +14,9 @@ export default defineConfig({
   build: {
     outDir: '../../src/voz/static',
     emptyOutDir: true,
+    // La CSP solo admite scripts de 'self': el módulo del AudioWorklet va como
+    // archivo propio, nunca como URL data:.
+    assetsInlineLimit: (file) => (file.endsWith('.worklet.js') ? false : undefined),
   },
   server: {
     host: '127.0.0.1',
