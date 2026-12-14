@@ -1322,3 +1322,27 @@ it('mueve una subcarpeta al nivel principal sin ofrecer moverla dentro de sí mi
   const patch = fetchMock.mock.calls.find(([url, init]) => url === '/api/library/folders/f2' && init?.method === 'PATCH')
   expect(JSON.parse(patch?.[1]?.body as string)).toEqual({ parent_id: null })
 })
+
+it('exports the finished transcripts of the ticked recordings as one zip', async () => {
+  const done = (media: string, transcript: string): OrganizedRecording => ({ ...recordings[0]!, media_asset_id: media, filename: media + '.wav', latest_job: { id: 'j-' + media, state: 'COMPLETED', transcript_id: transcript } })
+  const pending: OrganizedRecording = { ...recordings[1]! }
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.includes('/export') ? new Response('Hola', { status: 200 }) : json({ folders, recordings: [done('a', 't-a'), done('b', 't-b'), pending] }))))
+  const clicked: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this.getAttribute('href') ?? '') })
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar a.wav' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar b.wav' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar dos.wav' }))
+  // The recording without a transcript is left out of the export.
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar 2 transcripciones' }))
+  expect(await screen.findByText('Todas salen con el mismo formato y las mismas opciones, cada una en su archivo, dentro de un solo ZIP.')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
+  expect(clicked).toEqual(['/api/transcripts/export.zip?ids=t-a&ids=t-b&format=txt'])
+})
+
+it('offers no export when none of the ticked recordings has a transcript', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ folders, recordings }))))
+  render(<OrganizedLibrary onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar uno.wav' }))
+  expect(screen.queryByRole('button', { name: /^Exportar/ })).toBeNull()
+})

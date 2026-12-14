@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { Breadcrumb, BreadcrumbItem, Button, FileUploaderDropContainer, Modal, OverflowMenu, OverflowMenuItem, ProgressBar, Select, SelectItem, TextInput } from '@carbon/react'
-import { Add } from '@carbon/icons-react'
+import { Add, Download } from '@carbon/icons-react'
 
 import { adoptProject, assignLibraryFolder, deleteLibraryFolder, fetchOrganizedLibrary, mergeLibraryFolders, moveLibraryFolder, OrganizedLibraryError, saveLibraryFolder, type LibraryFolder, type OrganizedRecording, type OrganizedSnapshot } from '../api/organizedLibrary'
 import { describeUploadError, uploadMedia, UploadError } from '../api/media'
 import { deleteProject, type LibraryItem } from '../api/library'
+import { MAX_BUNDLE_TRANSCRIPTS } from '../api/exportDocument'
 import { ProjectError } from '../api/projects'
 import type { LibraryState } from '../hooks/useLibrary'
 import { translateCode, useI18n } from '../i18n/i18n'
@@ -23,6 +24,7 @@ import './OrganizedLibrary.scss'
 
 const AddExistingDialog = lazy(() => import('./AddExistingDialog').then((m) => ({ default: m.AddExistingDialog })))
 const SuggestGroups = lazy(() => import('./SuggestGroups').then((m) => ({ default: m.SuggestGroups })))
+const ExportModal = lazy(() => import('./ExportDialog').then((m) => ({ default: m.ExportModal })))
 const ProjectQueue = lazy(() => import('./ProjectQueue').then((m) => ({ default: m.ProjectQueue })))
 
 // Custom drag payload: the ids of the recordings being moved (JSON string array).
@@ -89,6 +91,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const [suggesting, setSuggesting] = useState(false)
   // Recordings the next queue of this project will transcribe; null while its start panel is closed.
   const [queueScope, setQueueScope] = useState<{ ids: string[]; title: string } | null>(null)
+  const [exportIds, setExportIds] = useState<string[] | null>(null)
   const [dropFolder, setDropFolder] = useState<string | null>(null)
   const [addingFolder, setAddingFolder] = useState(initialFolderId)
   const [dragging, setDragging] = useState(false)
@@ -355,6 +358,13 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   const doneCount = (rows: readonly RecordingRow[]) => rows.filter((item) => item.latest_job?.state === 'COMPLETED').length
   const pending = visible.filter(needsTranscription)
 
+  // Only finished transcripts can be exported; the others in the selection are left out.
+  const exportable = visible
+    .filter((item) => chosen.includes(item.media_asset_id) && item.latest_job?.state === 'COMPLETED')
+    .map((item) => item.latest_job?.transcript_id)
+    .filter((value): value is string => typeof value === 'string')
+    .slice(0, MAX_BUNDLE_TRANSCRIPTS)
+
   const selectionBar = chosen.length > 0 ? (
     <div className="voz-organized__selection" role="group" aria-label={t('organized.selection')}>
       <span role="status" className="voz-organized__selection-count">{tn('organized.selected', chosen.length)}</span>
@@ -370,6 +380,11 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
         {destinations(folderId, null).map((item) => <SelectItem key={item.value} value={item.value} text={item.name} />)}
       </Select>
       <Button size="md" kind="secondary" disabled={!destination || busy} onClick={moveChosen}>{t('organized.move')}</Button>
+      {exportable.length > 0 ? (
+        <Button size="md" kind="tertiary" renderIcon={Download} onClick={() => { setExportIds(exportable) }}>
+          {tn('organized.export.selected', exportable.length)}
+        </Button>
+      ) : null}
       <Button size="md" kind="ghost" onClick={() => { setSelected([]); setDestination('') }}>{t('organized.clear')}</Button>
     </div>
   ) : null
@@ -573,6 +588,11 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
         <Suspense fallback={<Busy description={t('common.loading')} />}>
           <SuggestGroups recordings={visible} folders={snapshot.folders} busy={busy} notice={errorNotice(false)}
             onAccept={acceptSuggestion} onClose={() => { if (!busyRef.current) { setSuggesting(false); setError(null) } }} />
+        </Suspense>
+      ) : null}
+      {exportIds !== null ? (
+        <Suspense fallback={<Busy description={t('common.loading')} />}>
+          <ExportModal transcriptIds={exportIds} onClose={() => { setExportIds(null) }} />
         </Suspense>
       ) : null}
     </div>
