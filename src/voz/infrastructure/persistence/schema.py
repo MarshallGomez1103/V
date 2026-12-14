@@ -423,6 +423,9 @@ library_folders = Table(
         nullable=False,
         unique=True,
     ),
+    # A subfolder's parent. Enforced by the use case, not by a foreign key, so
+    # the column could be added without rebuilding the table (ADR-0016).
+    Column("parent_id", String(36), nullable=True),
 )
 library_folder_assignments = Table(
     "library_folder_assignments",

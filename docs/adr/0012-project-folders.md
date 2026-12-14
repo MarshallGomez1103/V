@@ -360,3 +360,10 @@ organization for individual recordings. Its migration uses revision
 `0012_library_folders`. The nested project folders described above remain
 proposed and require a later migration revision; the earlier references to
 `0012_project_folders` are historical and must not be used as the next revision.
+
+## Amendment: subfolders in the library (2026-12)
+
+Nested folders were delivered for library folders instead, in the
+subfolders amendment of [ADR-0016](0016-library-folders.md) with migration
+`0013_library_subfolders`. This ADR stays **Proposed**; a later revision for
+project folders would need the next free migration number.

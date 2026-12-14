@@ -63,3 +63,32 @@ project. Nested folders within a project remain a separate proposal.
 `tests/integration/test_library_folders_deletion.py`, and
 `tests/integration/persistence/test_library_folders_migration_0012.py` cover
 storage, deletion protection, and migration behavior.
+
+## Amendment: subfolders (2026-12)
+
+Library folders can be nested. This answers the roadmap item S19.01 for the
+folders people actually see in the library; the project folders proposed in
+[ADR-0012](0012-project-folders.md) stay unimplemented.
+
+- Migration `0013_library_subfolders` adds a nullable `library_folders.parent_id`.
+  Existing folders keep `null` and stay at the top level; no row is rewritten,
+  and the start-up backup of [ADR-0002](0002-sqlite-persistence.md) runs first.
+- The parent is checked by the use case, not by a foreign key, so the column is
+  added without rebuilding the table. A parent that no longer exists is read as
+  the top level, so a folder can never disappear from the tree.
+- Names are unique among siblings. `name_key` stays globally unique: a
+  subfolder's key is its parent's id, the unit separator `U+001F` and the folded
+  name. Names refuse control characters, so these keys never collide with a
+  top-level key and no index had to change.
+- At most five levels, counting the top level. Moving a folder takes its
+  subfolders and recordings with it; moving it inside itself is refused.
+- A folder with subfolders cannot be deleted or merged (`409
+  folder_has_subfolders`). Its subfolders are moved or deleted first, as
+  ADR-0012 decided for the same reason: reorganizing a hand-built tree silently
+  cannot be undone with one action.
+- Every folder, nested or not, keeps its own upload project, so imports and
+  project deletion keep working unchanged.
+
+Evidence: `tests/integration/test_library_subfolders.py`,
+`tests/integration/test_library_folders_contract.py` and
+`tests/integration/persistence/test_library_subfolders_migration_0013.py`.

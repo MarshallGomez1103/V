@@ -13,6 +13,11 @@ former product name VOZ where they describe it.
 
 ### Added
 
+- Subfolders in the library: a folder can hold folders up to five levels
+  deep. `POST /api/library/folders` takes a `parent_id`, `PATCH` moves a folder
+  with `parent_id`, and every folder in `GET /api/library/organized` reports its
+  `parent_id`. Names only need to be unique inside the same parent. Migration
+  `0013_library_subfolders` keeps every existing folder at the top level.
 - Transcript verification: `GET /api/transcripts/{id}/verification` checks a
   transcript against a JSON policy (long gaps without text, doubtful speech,
   repeated lines, impossible speaker turns, speaker count, language) and

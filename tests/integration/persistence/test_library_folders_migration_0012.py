@@ -10,6 +10,7 @@ from sqlalchemy import inspect
 from voz.infrastructure.persistence.database import create_sqlite_engine
 from voz.infrastructure.persistence.migrate import (
     current_revision,
+    head_revision,
     migrations_directory,
     upgrade_to_head,
 )
@@ -34,13 +35,14 @@ def test_upgrade_backup_and_downgrade_preserve_existing_recordings(
         )
     backup_dir = tmp_path / "backups"
     upgrade_to_head(engine, backup_dir)
-    assert current_revision(engine) == "0012_library_folders"
+    assert current_revision(engine) == head_revision()
     with sqlite3.connect(next(backup_dir.glob("voz-*.sqlite3"))) as backup:
         assert backup.execute("SELECT COUNT(*) FROM media_assets").fetchone()[0] == 1
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         connection.exec_driver_sql(
-            "INSERT INTO library_folders VALUES ('f','Topic','topic','p')"
+            "INSERT INTO library_folders (id, name, name_key, upload_project_id) "
+            "VALUES ('f','Topic','topic','p')"
         )
         connection.exec_driver_sql(
             "INSERT INTO library_folder_assignments VALUES ('m','f')"
@@ -76,7 +78,7 @@ def test_backup_predates_the_migration_and_round_trip_restores_empty_tables(
         command.downgrade(config, "0011_transcription_clip_and_queue")
     assert current_revision(engine) == "0011_transcription_clip_and_queue"
     upgrade_to_head(engine, backup_dir)
-    assert current_revision(engine) == "0012_library_folders"
+    assert current_revision(engine) == head_revision()
     with engine.connect() as connection:
         for table in ("library_folders", "library_folder_assignments"):
             assert (
