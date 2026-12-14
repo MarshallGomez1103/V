@@ -6,6 +6,7 @@ import io
 import math
 import struct
 from array import array
+from typing import Any
 
 import pytest
 
@@ -31,10 +32,10 @@ class Recognizer:
     def __init__(self) -> None:
         self.decoded = 0
 
-    def create_stream(self) -> Stream:
+    def create_stream(self) -> Any:
         return Stream()
 
-    def decode_stream(self, stream: Stream) -> None:
+    def decode_stream(self, stream: Any) -> None:
         self.decoded += 1
 
 

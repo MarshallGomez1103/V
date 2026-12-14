@@ -8,6 +8,7 @@ failure: "crash" exits after loading, "hang" never answers.
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
@@ -27,10 +28,10 @@ class Stream:
 
 
 class Recognizer:
-    def create_stream(self) -> Stream:
+    def create_stream(self) -> Any:
         return Stream()
 
-    def decode_stream(self, stream: Stream) -> None:
+    def decode_stream(self, stream: Any) -> None:
         return None
 
 

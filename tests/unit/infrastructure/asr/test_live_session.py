@@ -6,6 +6,7 @@ import math
 import sys
 from array import array
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -40,7 +41,7 @@ class Models:
         return (self.model,)
 
 
-def sessions(tmp_path: Path, *mode: str, **kwargs: float) -> LiveSessions:
+def sessions(tmp_path: Path, *mode: str, **kwargs: Any) -> LiveSessions:
     return LiveSessions(
         Models(tmp_path),
         temp_root=tmp_path / "work",
