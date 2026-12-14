@@ -148,6 +148,63 @@ export const shell = {
     'No se pudo cerrar desde aquí. Cierra la terminal donde se abrió V (Ctrl+C).',
     'Could not close it from here. Close the terminal where V was started (Ctrl+C).',
   ],
+  // Actualizar V
+  'update.button': ['Actualizar V', 'Update V'],
+  'update.ready': ['V actualizado: reabre V', 'V updated: reopen V'],
+  'update.title': ['Hay una versión nueva de V', 'A new version of V is available'],
+  'update.body_one': [
+    'Hay {n} cambio nuevo en main. Actualizar lo descarga a esta carpeta; tus grabaciones y transcripciones no se tocan.',
+    'There is {n} new change on main. Updating downloads it into this folder; your recordings and transcripts are not touched.',
+  ],
+  'update.body_other': [
+    'Hay {n} cambios nuevos en main. Actualizar los descarga a esta carpeta; tus grabaciones y transcripciones no se tocan.',
+    'There are {n} new changes on main. Updating downloads them into this folder; your recordings and transcripts are not touched.',
+  ],
+  'update.activeJob': [
+    'Hay una transcripción en curso. Sigue igual; la versión nueva se usa al reabrir V.',
+    'A transcription is running. It carries on; the new version is used when you reopen V.',
+  ],
+  'update.activeUpload': [
+    'Espera a que termine la importación para actualizar V.',
+    'Wait for the import to finish before updating V.',
+  ],
+  'update.confirm': ['Actualizar', 'Update'],
+  'update.updating': ['Actualizando…', 'Updating…'],
+  'update.later': ['Más tarde', 'Later'],
+  'update.doneTitle': ['V se actualizó', 'V was updated'],
+  'update.doneBody': [
+    'Cierra V y ábrelo de nuevo con el archivo Start-V para usar la versión nueva. Al abrir, V instala lo que haga falta.',
+    'Close V and open it again with the Start-V file to use the new version. On opening, V installs whatever it needs.',
+  ],
+  'update.restart': ['Cerrar V', 'Close V'],
+  'update.failed': [
+    'No se pudo actualizar. Inténtalo más tarde.',
+    'Could not update. Try again later.',
+  ],
+  'update.closeFailed': [
+    'No se pudo cerrar desde aquí. Cierra la terminal donde se abrió V (Ctrl+C) y ábrelo de nuevo.',
+    'Could not close it from here. Close the terminal where V was started (Ctrl+C) and open it again.',
+  ],
+  'update.reason.local_changes': [
+    'Hay archivos de V modificados en esta carpeta. Guárdalos o descártalos con git y vuelve a intentarlo.',
+    'Some V files in this folder were modified. Commit or discard them with git and try again.',
+  ],
+  'update.reason.local_commits': [
+    'Esta carpeta tiene commits propios que main no tiene. Intégralos con git antes de actualizar.',
+    'This folder has its own commits that main does not have. Merge them with git before updating.',
+  ],
+  'update.reason.not_on_main': [
+    'Esta carpeta no está en la rama main. Cámbiate a main con git y vuelve a intentarlo.',
+    'This folder is not on the main branch. Switch to main with git and try again.',
+  ],
+  'update.reason.merge_failed': [
+    'Git no pudo aplicar los cambios. La carpeta quedó como estaba.',
+    'Git could not apply the changes. The folder was left as it was.',
+  ],
+  'update.reason.fetch_failed': [
+    'No se pudo conectar con GitHub. Revisa la conexión a internet.',
+    'Could not reach GitHub. Check the internet connection.',
+  ],
   'closed.title': ['V se cerró', 'V has closed'],
   'closed.body': [
     'Puedes cerrar esta pestaña. Para volver, abre el archivo Start-V de la carpeta (start-v-linux.sh en Linux).',
