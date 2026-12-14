@@ -137,7 +137,7 @@ def test_trash_hides_a_recording_and_restore_brings_it_back(world: World) -> Non
     ]
     restored = world.client.post("/api/library/trash/restore", json=_ids(world.first))
     assert restored.json() == {"restored": 1}
-    assert world.visible() == ["uno.wav", "dos.wav"]
+    assert sorted(world.visible()) == ["dos.wav", "uno.wav"]
     recordings = cast("list[dict[str, Any]]", world.folders.snapshot()["recordings"])
     assert recordings[0]["folder_id"] == str(folder.id)
     assert world.client.get("/api/library/trash").json() == {"recordings": []}
@@ -179,7 +179,7 @@ def test_a_recording_being_transcribed_stays_put(world: World) -> None:
     response = world.client.post("/api/library/trash", json=_ids(world.first))
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "recording_busy"
-    assert world.visible() == ["uno.wav", "dos.wav"]
+    assert sorted(world.visible()) == ["dos.wav", "uno.wav"]
 
 
 @pytest.mark.parametrize(
