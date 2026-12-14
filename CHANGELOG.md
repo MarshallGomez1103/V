@@ -18,6 +18,12 @@ former product name VOZ where they describe it.
   open-source app Handy recommends by default. «Comprobar enlace» still shows the
   size and license, and nothing downloads until the person confirms. The button
   appears only when Sherpa ONNX ASR is installed.
+- A trash for recordings: «Mover a la papelera» on any recording, or on the
+  ticked ones, takes them out of the library with an undo, and the new
+  «Papelera» screen (`#/papelera`) restores them to their folder or deletes
+  them for good after a confirmation. Routes under `/api/library/trash`;
+  migration `0014_recording_trash` adds the table. Deleting a loose recording
+  from its row now goes through the trash instead of deleting it at once.
 - Retry from a finished transcription queue: «Reintentar N audios» opens the
   start panel for the recordings that failed or were cancelled, and each such
   row has its own «Reintentar», so another engine can be picked.

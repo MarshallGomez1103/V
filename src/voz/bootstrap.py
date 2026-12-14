@@ -70,6 +70,7 @@ from voz.application.projects import (
     ListProjects,
     RenameProject,
 )
+from voz.application.recording_trash import RecordingTrash
 from voz.application.recoverable_transcription import RecoverableTranscription
 from voz.application.rediarize import RediarizeTranscript
 from voz.application.speakers import (
@@ -192,6 +193,7 @@ from voz.infrastructure.persistence.migrate import BACKUPS_DIRECTORY, upgrade_to
 from voz.infrastructure.persistence.project_glossaries import (
     SqliteProjectGlossaryRepository,
 )
+from voz.infrastructure.persistence.recording_trash import SqliteRecordingTrash
 from voz.infrastructure.persistence.repositories import (
     SqliteMediaAssetRepository,
     SqliteProjectRepository,
@@ -241,6 +243,7 @@ from voz.interfaces.api.openai_compat import create_openai_compat_router
 from voz.interfaces.api.projects import create_projects_router
 from voz.interfaces.api.providers import create_providers_router
 from voz.interfaces.api.quality_profiles import create_quality_profiles_router
+from voz.interfaces.api.recording_trash import create_recording_trash_router
 from voz.interfaces.api.recordings import create_recordings_router
 from voz.interfaces.api.security_headers import SecurityHeadersMiddleware
 from voz.interfaces.api.segments import create_segments_router
@@ -841,6 +844,16 @@ def create_app(
     )
     application.include_router(
         create_library_folders_router(LibraryFolders(folder_store, admission))
+    )
+    application.include_router(
+        create_recording_trash_router(
+            RecordingTrash(
+                SqliteRecordingTrash(resolved_engine),
+                jobs,
+                media_storage,
+                admission=admission,
+            )
+        )
     )
     application.include_router(create_quality_profiles_router())
     application.include_router(

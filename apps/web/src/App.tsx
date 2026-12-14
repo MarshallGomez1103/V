@@ -42,8 +42,11 @@ const ModelManager = lazy(() =>
 const ProvidersSettings = lazy(() =>
   import('./components/ProvidersSettings').then((m) => ({ default: m.ProvidersSettings })),
 )
+const TrashScreen = lazy(() =>
+  import('./components/TrashScreen').then((m) => ({ default: m.TrashScreen })),
+)
 
-type PageName = 'home' | 'nueva' | 'vivo' | 'speak' | 'modelos' | 'proveedores'
+type PageName = 'home' | 'nueva' | 'vivo' | 'speak' | 'modelos' | 'proveedores' | 'papelera'
 
 const PAGE_KEYS: Record<PageName, { title: MessageKey; description: MessageKey }> = {
   home: { title: 'page.inicio.title', description: 'page.inicio.description' },
@@ -55,6 +58,7 @@ const PAGE_KEYS: Record<PageName, { title: MessageKey; description: MessageKey }
     title: 'page.proveedores.title',
     description: 'page.proveedores.description',
   },
+  papelera: { title: 'page.papelera.title', description: 'page.papelera.description' },
 }
 
 /** Header of the transcribe screen for a recording already in the library: the way back and its name. */
@@ -302,6 +306,17 @@ export function App() {
               }}
             />
           </Suspense>
+        ) : null}
+
+        {route.name === 'papelera' ? (
+          <Grid narrow className="voz-grid">
+            <Column sm={4} md={8} lg={16}>
+              <PageHeader page="papelera" />
+              <Suspense fallback={<Busy description={t('common.loading')} />}>
+                <TrashScreen />
+              </Suspense>
+            </Column>
+          </Grid>
         ) : null}
 
         <div hidden={route.name !== 'vivo'}>

@@ -104,7 +104,8 @@ def test_upgrade_adds_tables_only_and_keeps_every_existing_row(tmp_path: Path) -
     }
     upgrade_to_head(engine, tmp_path / "backups")
     inspector = inspect(engine)
-    assert set(inspector.get_table_names()) - set(before) == {
+    # recording_trash comes from 0014, which also runs on the way to the head.
+    assert set(inspector.get_table_names()) - set(before) - {"recording_trash"} == {
         "library_folders",
         "library_folder_assignments",
     }

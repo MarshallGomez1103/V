@@ -9,6 +9,7 @@ from sqlalchemy import inspect
 from voz.infrastructure.persistence.database import create_sqlite_engine
 from voz.infrastructure.persistence.migrate import (
     current_revision,
+    head_revision,
     migrations_directory,
     upgrade_to_head,
 )
@@ -40,7 +41,7 @@ def test_existing_folders_stay_top_level_and_round_trip(tmp_path: Path) -> None:
         )
     backups = tmp_path / "backups"
     upgrade_to_head(engine, backups)
-    assert current_revision(engine) == "0013_library_subfolders"
+    assert current_revision(engine) == head_revision()
     assert any(backups.glob("voz-0012_library_folders-*.sqlite3"))
     with engine.connect() as connection:
         row = connection.exec_driver_sql(

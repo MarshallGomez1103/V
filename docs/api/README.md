@@ -76,6 +76,7 @@ limited local subset under `/v1`; its endpoint error envelope differs from `/api
 | Transcribe a whole project (queue of jobs) | [transcription-queue.md](transcription-queue.md) |
 | Library, media info and playback, rename and delete projects | [library.md](library.md) |
 | Library projects (folders in the API) and individual recording assignments | [library-folders.md](library-folders.md) |
+| Recording trash: move out, restore, erase for good | [recording-trash.md](recording-trash.md) |
 | Transcription options (what can run on this machine) | [transcription-options.md](transcription-options.md) |
 | Segment text editing, segment quality flags | [segments.md](segments.md) |
 | Speakers: list, rename, merge, assign | [speakers.md](speakers.md) |

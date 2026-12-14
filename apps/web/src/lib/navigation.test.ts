@@ -15,6 +15,7 @@ describe('rutas por hash', () => {
     expect(parseRoute('#/modelos')).toEqual({ name: 'modelos' })
     expect(parseRoute('#modelos')).toEqual({ name: 'modelos' })
     expect(parseRoute('#/proveedores')).toEqual({ name: 'proveedores' })
+    expect(parseRoute('#/papelera')).toEqual({ name: 'papelera' })
     expect(parseRoute('#/speak')).toEqual({ name: 'speak' })
     expect(parseRoute('#speak')).toEqual({ name: 'speak' })
     expect(parseRoute('#/speak/x')).toEqual({ name: 'home' })
@@ -41,6 +42,7 @@ describe('rutas por hash', () => {
       { name: 'speak' },
       { name: 'modelos' },
       { name: 'proveedores' },
+      { name: 'papelera' },
     ]
     for (const route of routes) {
       expect(parseRoute(routeToHash(route))).toEqual(route)
