@@ -203,3 +203,67 @@ def test_export_options_on_unsupported_format_are_422(
 
     assert response.status == 422
     assert response.detail()["code"] == "export_option_unsupported"
+
+
+def _bundle(harness: Harness, query: str) -> Response:
+    return asyncio.run(_get(harness.app, "/api/transcripts/export.zip", query))
+
+
+def test_bundle_zips_every_transcript_with_unique_names(engine: Engine) -> None:
+    import io
+    import zipfile
+
+    first = Harness(engine, "Clase")
+    second = Harness(engine, "Clase")
+    query = (
+        f"ids={first.transcript_id}&ids={second.transcript_id}"
+        "&format=txt&timestamps=true"
+    )
+    response = _bundle(first, query)
+    assert response.status == 200
+    assert response.headers["content-type"] == "application/zip"
+    assert 'filename="transcripciones.zip"' in response.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        names = archive.namelist()
+        assert names == ["Clase.txt", "Clase (2).txt"]
+        assert "Hola" in archive.read("Clase (2).txt").decode("utf-8")
+        assert all(not name.startswith(("/", "..")) for name in names)
+
+
+def test_bundle_repeated_id_is_exported_once(engine: Engine) -> None:
+    import io
+    import zipfile
+
+    harness = Harness(engine, "Clase")
+    ids = f"ids={harness.transcript_id}&ids={harness.transcript_id}"
+    response = _bundle(harness, ids)
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        assert archive.namelist() == ["Clase.txt"]
+
+
+@pytest.mark.parametrize(
+    ("query", "status", "code"),
+    [
+        ("", 422, "export_bundle_empty"),
+        (f"ids={uuid4()}", 404, "transcript_not_found"),
+        ("ids={id}&format=srt&timestamps=true", 422, "export_option_unsupported"),
+        ("ids={id}&format=doc", 422, "export_format_unknown"),
+    ],
+)
+def test_bundle_errors_have_stable_codes(
+    engine: Engine, query: str, status: int, code: str
+) -> None:
+    harness = Harness(engine, "Clase")
+    response = _bundle(harness, query.replace("{id}", str(harness.transcript_id)))
+    assert response.status == status
+    assert response.detail()["code"] == code
+
+
+def test_bundle_refuses_more_than_the_limit(engine: Engine) -> None:
+    from voz.application.export.bundle import MAX_BUNDLE_TRANSCRIPTS
+
+    harness = Harness(engine, "Clase")
+    ids = "&".join(f"ids={uuid4()}" for _ in range(MAX_BUNDLE_TRANSCRIPTS + 1))
+    response = _bundle(harness, ids)
+    assert response.status == 422
+    assert response.detail()["code"] == "export_bundle_too_large"

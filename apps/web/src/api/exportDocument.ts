@@ -21,8 +21,7 @@ export function supportsExportOptions(format: ExportFormat): boolean {
   return format === 'txt' || format === 'markdown'
 }
 
-/** URL relativa de descarga; el backend responde con `Content-Disposition: attachment`. */
-export function exportDocumentUrl(transcriptId: string, options: ExportOptions): string {
+function exportParams(options: ExportOptions): URLSearchParams {
   const params = new URLSearchParams({ format: options.format })
   if (supportsExportOptions(options.format)) {
     if (options.timestamps) {
@@ -32,9 +31,29 @@ export function exportDocumentUrl(transcriptId: string, options: ExportOptions):
       params.set('group_by_speaker', 'true')
     }
   }
+  return params
+}
+
+/** URL relativa de descarga; el backend responde con `Content-Disposition: attachment`. */
+export function exportDocumentUrl(transcriptId: string, options: ExportOptions): string {
   return (
-    '/api/transcripts/' + encodeURIComponent(transcriptId) + '/export?' + params.toString()
+    '/api/transcripts/' + encodeURIComponent(transcriptId) + '/export?' + exportParams(options).toString()
   )
+}
+
+/** The backend refuses more transcripts than this in one zip. */
+export const MAX_BUNDLE_TRANSCRIPTS = 200
+
+/** Download URL of a zip with every transcript, rendered with the same options. */
+export function exportBundleUrl(transcriptIds: readonly string[], options: ExportOptions): string {
+  const params = new URLSearchParams()
+  for (const id of transcriptIds) {
+    params.append('ids', id)
+  }
+  for (const [key, value] of exportParams(options)) {
+    params.set(key, value)
+  }
+  return '/api/transcripts/export.zip?' + params.toString()
 }
 
 export const PREVIEW_LINES = 14

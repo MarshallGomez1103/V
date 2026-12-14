@@ -128,6 +128,14 @@ export const library = {
     'Only the first lines are shown; the file contains the whole text.',
   ],
   'exp.download': ['Descargar {format}', 'Download {format}'],
+  'exp.title.many_one': ['Exportar {n} transcripción', 'Export {n} transcript'],
+  'exp.title.many_other': ['Exportar {n} transcripciones', 'Export {n} transcripts'],
+  'exp.intro.many': [
+    'Todas salen con el mismo formato y las mismas opciones, cada una en su archivo, dentro de un solo ZIP.',
+    'They all use the same format and options, each in its own file, inside one ZIP.',
+  ],
+  'exp.preview.first': ['Vista previa de la primera', 'Preview of the first one'],
+  'exp.download.zip': ['Descargar ZIP', 'Download ZIP'],
 
   // Audio
   'audio.vol.label': ['Volumen: {percent} %', 'Volume: {percent} %'],

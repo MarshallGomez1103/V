@@ -5,6 +5,7 @@ import { Download } from '@carbon/icons-react'
 import {
   downloadFrom,
   EXPORT_FORMATS,
+  exportBundleUrl,
   exportDocumentUrl,
   fetchExportPreview,
   supportsExportOptions,
@@ -39,19 +40,26 @@ interface Fetched {
   preview: Preview
 }
 
+export interface ExportModalProps {
+  /** One id downloads one document; several download one zip with all of them. */
+  transcriptIds: readonly string[]
+  onClose: () => void
+}
+
 /** Modal de exportación; es un componente aparte para que su estado empiece de cero al abrir. */
-function ExportModal({
-  transcriptId,
-  onClose,
-}: ExportDialogProps & { onClose: () => void }) {
-  const { t } = useI18n()
+export function ExportModal({ transcriptIds, onClose }: ExportModalProps) {
+  const { t, tn } = useI18n()
+  const many = transcriptIds.length > 1
+  const [first = ''] = transcriptIds
   const base = useId()
   const [format, setFormat] = useState<ExportFormat>('txt')
   const [timestamps, setTimestamps] = useState(false)
   const [groupBySpeaker, setGroupBySpeaker] = useState(false)
   const [fetched, setFetched] = useState<Fetched | null>(null)
   const optionsApply = supportsExportOptions(format)
-  const url = exportDocumentUrl(transcriptId, { format, timestamps, groupBySpeaker })
+  // The preview always shows the first transcript; the download is the zip when there are several.
+  const url = exportDocumentUrl(first, { format, timestamps, groupBySpeaker })
+  const downloadUrl = many ? exportBundleUrl(transcriptIds, { format, timestamps, groupBySpeaker }) : url
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,18 +86,18 @@ function ExportModal({
       size="md"
       className="voz-export-modal"
       closeButtonLabel={t('common.close')}
-      modalHeading={t('exp.title')}
-      primaryButtonText={t('exp.download', { format: label })}
+      modalHeading={many ? tn('exp.title.many', transcriptIds.length) : t('exp.title')}
+      primaryButtonText={many ? t('exp.download.zip') : t('exp.download', { format: label })}
       secondaryButtonText={t('common.close')}
       onRequestClose={onClose}
       onSecondarySubmit={onClose}
       onRequestSubmit={() => {
-        downloadFrom(url)
+        downloadFrom(downloadUrl)
         onClose()
       }}
     >
       <div className="voz-export">
-        <p className="voz-field-note">{t('exp.intro')}</p>
+        <p className="voz-field-note">{many ? t('exp.intro.many') : t('exp.intro')}</p>
 
         <TileGroup
           legend={t('exp.format')}
@@ -157,7 +165,7 @@ function ExportModal({
 
         <section aria-labelledby={base + '-preview'}>
           <h3 id={base + '-preview'} className="cds--label">
-            {t('exp.preview')}
+            {many ? t('exp.preview.first') : t('exp.preview')}
           </h3>
           {preview.phase === 'loading' ? (
             <div role="status">
@@ -201,7 +209,7 @@ export function ExportDialog({ transcriptId }: ExportDialogProps) {
       </Button>
       {open ? (
         <ExportModal
-          transcriptId={transcriptId}
+          transcriptIds={[transcriptId]}
           onClose={() => {
             setOpen(false)
           }}
