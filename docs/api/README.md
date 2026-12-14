@@ -79,6 +79,7 @@ limited local subset under `/v1`; its endpoint error envelope differs from `/api
 | Transcription options (what can run on this machine) | [transcription-options.md](transcription-options.md) |
 | Segment text editing, segment quality flags | [segments.md](segments.md) |
 | Speakers: list, rename, merge, assign | [speakers.md](speakers.md) |
+| Transcript verification policies and reports | [verification.md](verification.md) |
 | Export (TXT, Markdown, SRT, VTT, JSON) | [export.md](export.md) |
 | Waveform peaks | [waveform.md](waveform.md) |
 | Live transcription from the microphone | [live.md](live.md) |

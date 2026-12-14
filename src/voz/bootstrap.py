@@ -94,6 +94,7 @@ from voz.application.transcription_queue import (
     CreateTranscriptionQueue,
     GetTranscriptionQueue,
 )
+from voz.application.verification.service import Policies, VerifyTranscript
 from voz.application.waveform_peaks import GetWaveformPeaks
 from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.transcription_job import TranscriptionJob
@@ -213,6 +214,7 @@ from voz.infrastructure.persistence.transcription_job_selections import (
 from voz.infrastructure.persistence.transcription_queues import (
     SqliteTranscriptionQueueRepository,
 )
+from voz.infrastructure.policy_store import FilePolicyStore
 from voz.infrastructure.secrets import ProviderSecrets
 from voz.infrastructure.self_update import GitSelfUpdate
 from voz.infrastructure.synthesis_storage import FileSystemSynthesisStorage
@@ -248,6 +250,7 @@ from voz.interfaces.api.speakers import create_speakers_router
 from voz.interfaces.api.synthesis import create_synthesis_router
 from voz.interfaces.api.transcription_options import create_transcription_options_router
 from voz.interfaces.api.transcription_queue import create_transcription_queue_router
+from voz.interfaces.api.verification import create_verification_router
 from voz.interfaces.api.waveform import create_waveform_router
 
 _LOG = logging.getLogger(__name__)
@@ -883,6 +886,15 @@ def create_app(
     application.include_router(create_media_stream_router(media_assets, media_storage))
     application.include_router(
         create_segments_router(EditSegmentText(segments), segments)
+    )
+    policies = Policies(FilePolicyStore(resolved_paths.config))
+    application.include_router(
+        create_verification_router(
+            policies,
+            VerifyTranscript(
+                policies, transcripts, segments, media_assets, jobs, selections
+            ),
+        )
     )
     application.include_router(
         create_speakers_router(

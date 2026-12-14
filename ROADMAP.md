@@ -663,13 +663,15 @@ policy-based transcript verification, and an MCP server for coding assistants.
 Design: [ADR-0012](docs/adr/0012-project-folders.md),
 [ADR-0013](docs/adr/0013-model-catalog-filters.md) and
 [ADR-0014](docs/adr/0014-mcp-and-transcript-verification.md). ADR-0013 is
-**Accepted** and implemented (S19.03–S19.04); the others are **Proposed**.
+**Accepted** and implemented (S19.03–S19.04); ADR-0014 is **Accepted**, with
+verification implemented (S19.05) and the MCP server pending; ADR-0012 is
+**Proposed**.
 
 - [ ] **S19.01** Add nested folders inside a project: domain, migration with a backup before migrating, and API.
 - [ ] **S19.02** Show the folder tree in the project screen: create, rename and move, with keyboard use.
 - [x] **S19.03** Expose catalog metadata (languages, size, device, license) from `GET /api/models`.
 - [x] **S19.04** Add search and filters to the Model Manager without calling any model "best" without measurement.
-- [ ] **S19.05** Verify a transcript against versioned JSON policies with deterministic checks, through the API; the transcript text is never rewritten.
+- [x] **S19.05** Verify a transcript against versioned JSON policies with deterministic checks, through the API; the transcript text is never rewritten.
 - [ ] **S19.06** Show verification results and findings in the interface.
 - [ ] **S19.07** Serve an MCP server over stdio with `v mcp` for coding assistants.
 - [ ] **S19.08** Review path escapes, token handling and cloud consent for folders, verification and MCP, with tests.
