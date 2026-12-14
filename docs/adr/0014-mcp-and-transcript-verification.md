@@ -7,8 +7,9 @@
   coding assistants can transcribe files and read results; and a deterministic
   verification engine, driven by versioned JSON policies, that reports whether a
   transcript looks sound. The deterministic checks, policies and their API
-  (sections 4 and 5) are implemented in S19.05; the MCP server, policy
-  drafting and `llm_review` are still **planned**.
+  (sections 4 and 5) are implemented in S19.05 and the MCP server in S19.07
+  (`list_folders` waits for S19.01); policy drafting and `llm_review` are still
+  **planned**.
 - Related: [ADR-0001](0001-modular-monolith.md) (boundaries),
   [ADR-0005](0005-transcription-providers.md) (providers),
   [ADR-0006](0006-local-first-privacy.md) (loopback, tokens, cloud consent),

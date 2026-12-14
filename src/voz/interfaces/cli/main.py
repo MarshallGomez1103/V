@@ -31,10 +31,16 @@ from voz.infrastructure.server_token import (
     read_server_token,
 )
 from voz.interfaces.api.host_guard import LOOPBACK_HOSTS
+from voz.interfaces.api.media import DEFAULT_MAX_UPLOAD_BYTES
 from voz.interfaces.cli.bench import bench_command
 from voz.interfaces.cli.diagnostics_bundle import build_bundle, write_bundle
 from voz.interfaces.cli.doctor import exit_code, render, run_doctor
 from voz.interfaces.cli.lab import lab_app
+from voz.interfaces.mcp.http import DEFAULT_URL as DEFAULT_MCP_URL
+from voz.interfaces.mcp.http import LoopbackApi, UrlNotAllowed
+from voz.interfaces.mcp.paths import FileGate, RootNotAllowed
+from voz.interfaces.mcp.server import McpServer
+from voz.interfaces.mcp.tools import build_tools
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -365,7 +371,8 @@ def root(
     auth_token_file: Path | None = AUTH_TOKEN_OPTION,
 ) -> None:
     """Start VOZ locally; ``voz`` without a subcommand behaves like ``voz serve``."""
-    prepare_ffmpeg()
+    if ctx.invoked_subcommand != "mcp":
+        prepare_ffmpeg()
     if ctx.invoked_subcommand is None:
         run_server(
             host=host,
@@ -445,6 +452,52 @@ def doctor(
 
 
 app.command(name="bench")(bench_command)
+
+
+@app.command("mcp")
+def mcp_command(
+    url: Annotated[
+        str, typer.Option("--url", help="Address of a running V (loopback only).")
+    ] = DEFAULT_MCP_URL,
+    auth_token_file: Annotated[
+        Path | None,
+        typer.Option("--auth-token-file", help="Token file made with `v auth-token`."),
+    ] = None,
+    allow_dir: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--allow-dir",
+            help="Folder whose files may be transcribed (repeatable). "
+            "Default: the current folder.",
+        ),
+    ] = None,
+) -> None:
+    """Serve MCP over stdio so coding assistants can use a running V.
+
+    Start V first; this command never starts it. Standard output carries only
+    protocol messages.
+    """
+    try:
+        token = None if auth_token_file is None else read_server_token(auth_token_file)
+    except ServerTokenError as error:
+        raise typer.BadParameter(str(error), param_hint="--auth-token-file") from None
+    paths = resolve_voz_paths()
+    try:
+        api = LoopbackApi(url, token=token)
+        roots = (
+            [str(item) for item in allow_dir]
+            if allow_dir
+            else FileGate.default_roots(Path.cwd(), Path.home())
+        )
+        files = FileGate(
+            roots,
+            (paths.data, paths.config, paths.cache, paths.state),
+            DEFAULT_MAX_UPLOAD_BYTES,
+        )
+    except (UrlNotAllowed, RootNotAllowed) as error:
+        typer.echo(f"v mcp: {error}", err=True)
+        raise typer.Exit(2) from None
+    McpServer(build_tools(api, files)).serve(sys.stdin, sys.stdout)
 
 
 def main() -> None:
