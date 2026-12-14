@@ -153,6 +153,34 @@ describe('ProjectQueue', () => {
     expect(screen.getByText('Sin duración conocida')).toBeDefined()
   })
 
+  it('dice cuánto lleva la cola y cuánto falta, estimado por lo que ya hizo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // 46 % en 10 minutos: faltan unos 11:44.
+    vi.setSystemTime(new Date('2026-11-11T10:10:00Z'))
+    stubFetch((url) => (url === QUEUE_URL ? json({ queue: queueView() }) : undefined))
+    renderQueue()
+
+    // The clock keeps running while the screen loads, so the last seconds may move.
+    expect(await screen.findByText(/^46 % · 10:0\d transcurrido · quedan ≈ 11:4\d$/)).toBeDefined()
+  })
+
+  it('al empezar no inventa un tiempo restante', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-11-11T10:00:05Z'))
+    stubFetch((url) => (url === QUEUE_URL ? json({ queue: queueView({ progress: 0 }) }) : undefined))
+    renderQueue()
+
+    expect(await screen.findByText(/^0 % · 0:0\d transcurrido · calculando lo que falta$/)).toBeDefined()
+  })
+
+  it('una cola terminada solo muestra el porcentaje', async () => {
+    stubFetch((url) => (url === QUEUE_URL ? json({ queue: finishedView() }) : undefined))
+    renderQueue()
+
+    expect(await screen.findByText('100 %')).toBeDefined()
+    expect(screen.queryByText(/transcurrido/)).toBeNull()
+  })
+
   it('en inglés habla inglés', async () => {
     setLang('en')
     stubFetch((url) => (url === QUEUE_URL ? json({ queue: queueView() }) : undefined))
