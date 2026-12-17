@@ -139,7 +139,8 @@ def test_trash_hides_a_recording_and_restore_brings_it_back(world: World) -> Non
     assert restored.json() == {"restored": 1}
     assert sorted(world.visible()) == ["dos.wav", "uno.wav"]
     recordings = cast("list[dict[str, Any]]", world.folders.snapshot()["recordings"])
-    assert recordings[0]["folder_id"] == str(folder.id)
+    by_name = {str(row["filename"]): row for row in recordings}
+    assert by_name["uno.wav"]["folder_id"] == str(folder.id)
     assert world.client.get("/api/library/trash").json() == {"recordings": []}
 
 

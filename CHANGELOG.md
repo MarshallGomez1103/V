@@ -13,6 +13,15 @@ former product name VOZ where they describe it.
 
 ### Fixed
 
+- Multi-transcript ZIP export (`GET /api/transcripts/export.zip`) no longer
+  fails with a 422 JSON error (`export.json`): the export router is now
+  registered before `/api/transcripts/{transcript_id}` so the static ZIP
+  route is never shadowed.
+- Local Faster Whisper transcription (`turbo`, `large-v3`, and other Faster
+  Whisper models) no longer fails with `transcription_provider_failed` on
+  PyAV 19: normalized 16 kHz mono PCM16 WAV audio is now decoded directly to
+  `float32` samples instead of going through `faster-whisper`'s
+  `av.open(..., metadata_errors="ignore")` path.
 - The Update button now compares with the newest `main` on GitHub even when
   the copy was cloned from another branch or with `--single-branch`; before, it
   could miss updates or fail to check.

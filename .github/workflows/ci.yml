@@ -34,6 +34,14 @@ jobs:
       # numpy ships with the diarization extra; pyright and the sherpa tests need it.
       - name: Install dependencies
         run: uv sync --locked --all-groups --extra diarization
+      - name: Lockfile matches pyproject.toml
+        run: uv lock --check
+      - name: Shell syntax (launchers and scripts)
+        run: |
+          sh -n start-v-linux.sh Start-V-macOS.command
+          for f in scripts/*.sh; do
+            bash -n "$f" || exit 1
+          done
       - name: Ruff format
         run: uv run ruff format --check .
       - name: Ruff lint
@@ -42,6 +50,28 @@ jobs:
         run: uv run pyright
       - name: Pytest
         run: uv run pytest
+      - name: Live HTTP server smoke
+        run: |
+          tmp_xdg="$(mktemp -d)"
+          XDG_CONFIG_HOME="$tmp_xdg/config" \
+          XDG_DATA_HOME="$tmp_xdg/data" \
+          XDG_CACHE_HOME="$tmp_xdg/cache" \
+          XDG_STATE_HOME="$tmp_xdg/state" \
+          uv run --frozen voz --no-browser --host 127.0.0.1 --port 18765 >"$tmp_xdg/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:18765/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.2
+          done
+          curl -fsS http://127.0.0.1:18765/api/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:18765/api/library/organized >/dev/null
+          curl -fsS http://127.0.0.1:18765/api/transcription-options >/dev/null
+          curl -sS http://127.0.0.1:18765/api/transcripts/export.zip | grep -q '"export_bundle_empty"'
+          curl -fsS -X POST -H "X-VOZ-Action: shutdown" http://127.0.0.1:18765/api/shutdown >/dev/null
+          wait "$server_pid"
 
   backend-portable:
     name: Backend / ${{ matrix.os }}

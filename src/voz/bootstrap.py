@@ -863,6 +863,13 @@ def create_app(
             resolved_paths.cache / "uploads",
         )
     )
+    # Mounted before create_jobs_router so /api/transcripts/export.zip is not
+    # shadowed by /api/transcripts/{transcript_id}.
+    application.include_router(
+        create_export_router(
+            ExportTranscript(transcripts, segments, speakers, projects, media_assets)
+        )
+    )
     application.include_router(
         create_jobs_router(
             create_transcription_usecase,
@@ -978,11 +985,6 @@ def create_app(
             ),
             endpoints=compatible_store,
             tester=HttpConnectionTester(urllib_transport),
-        )
-    )
-    application.include_router(
-        create_export_router(
-            ExportTranscript(transcripts, segments, speakers, projects, media_assets)
         )
     )
     application.include_router(

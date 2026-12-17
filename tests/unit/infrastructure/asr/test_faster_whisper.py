@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import importlib
+import struct
+import wave
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from io import BytesIO
 from pathlib import Path
 from threading import Event, Lock
-from typing import BinaryIO
+from types import SimpleNamespace
+from typing import Any, BinaryIO
 
 import pytest
 
@@ -443,3 +447,96 @@ def test_adapter_rejects_descriptor_for_another_provider(tmp_path: Path) -> None
         )
 
     assert raised.value.code is TranscriptionFailureCode.MODEL_NOT_INSTALLED
+
+
+def _install_fake_faster_whisper(
+    monkeypatch: pytest.MonkeyPatch,
+    captured: list[object],
+) -> None:
+    class FakeWhisperModel:
+        def __init__(
+            self,
+            model_path: str,
+            *,
+            device: str,
+            compute_type: str,
+            local_files_only: bool,
+        ) -> None:
+            del model_path, device, compute_type, local_files_only
+
+        def transcribe(
+            self,
+            audio: object,
+            *,
+            language: str | None,
+            word_timestamps: bool,
+            clip_timestamps: str | list[float],
+        ) -> tuple[Iterable[_Segment], _Info]:
+            del language, word_timestamps, clip_timestamps
+            captured.append(audio)
+            return iter([_Segment(0.0, 0.5, "hola")]), _Info("es")
+
+    real_import = importlib.import_module
+
+    def fake_import(name: str, *args: Any) -> object:
+        if name == "faster_whisper":
+            return SimpleNamespace(WhisperModel=FakeWhisperModel)
+        return real_import(name, *args)
+
+    monkeypatch.setattr(importlib, "import_module", fake_import)
+
+
+def test_default_engine_decodes_normalized_pcm16_wav_without_pyav(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    numpy = pytest.importorskip("numpy")
+    captured: list[object] = []
+    _install_fake_faster_whisper(monkeypatch, captured)
+
+    wav = BytesIO()
+    with wave.open(wav, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(16_000)
+        handle.writeframes(struct.pack("<4h", 0, 16_384, -16_384, 32_767))
+    wav.seek(0)
+
+    provider = FasterWhisperProvider(
+        model_resolver=_Resolver(tmp_path),
+        execution=CPU_EXECUTION,
+    )
+    result = provider.transcribe(
+        audio=wav,
+        options=TranscriptionOptions(model=DESCRIPTOR),
+    )
+
+    assert result.text == "hola"
+    assert len(captured) == 1
+    samples: Any = captured[0]
+    assert isinstance(samples, numpy.ndarray)
+    assert samples.dtype == numpy.float32
+    assert numpy.allclose(
+        samples,
+        numpy.array([0.0, 0.5, -0.5, 32_767 / 32_768.0], dtype=numpy.float32),
+    )
+
+
+def test_default_engine_rewinds_and_falls_back_for_non_normalized_audio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: list[object] = []
+    _install_fake_faster_whisper(monkeypatch, captured)
+
+    stream = BytesIO(b"not-a-wav")
+    provider = FasterWhisperProvider(
+        model_resolver=_Resolver(tmp_path),
+        execution=CPU_EXECUTION,
+    )
+    provider.transcribe(
+        audio=stream,
+        options=TranscriptionOptions(model=DESCRIPTOR),
+    )
+
+    assert captured == [stream]
+    assert stream.tell() == 0
+    assert stream.read() == b"not-a-wav"

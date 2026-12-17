@@ -267,3 +267,59 @@ def test_bundle_refuses_more_than_the_limit(engine: Engine) -> None:
     response = _bundle(harness, ids)
     assert response.status == 422
     assert response.detail()["code"] == "export_bundle_too_large"
+
+
+def test_create_app_serves_single_and_zip_exports_without_route_shadowing(
+    tmp_path: Path,
+) -> None:
+    import io
+    import zipfile
+
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from voz.bootstrap import create_app
+    from voz.infrastructure.paths import VozPaths
+
+    for name in ("config", "data", "cache", "state"):
+        (tmp_path / name).mkdir()
+    paths = VozPaths(
+        config=tmp_path / "config",
+        data=tmp_path / "data",
+        cache=tmp_path / "cache",
+        state=tmp_path / "state",
+    )
+    app = create_app(paths=paths)
+    with TestClient(app) as raw_client:
+        client = cast(httpx.Client, raw_client)
+        seeded_engine = create_sqlite_engine(paths.data / "voz.sqlite3")
+        try:
+            first = Harness(seeded_engine, "Primera")
+            second = Harness(seeded_engine, "Segunda")
+        finally:
+            seeded_engine.dispose()
+
+        single = client.get(f"/api/transcripts/{first.transcript_id}/export?format=txt")
+        assert single.status_code == 200
+        assert single.headers["content-type"] == "text/plain; charset=utf-8"
+        assert "attachment" in single.headers["content-disposition"]
+        assert "Hola" in single.text
+
+        bundle = client.get(
+            f"/api/transcripts/export.zip?ids={first.transcript_id}"
+            f"&ids={second.transcript_id}&format=txt"
+        )
+        assert bundle.status_code == 200
+        assert bundle.headers["content-type"] == "application/zip"
+        with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
+            assert archive.namelist() == ["Primera.txt", "Segunda.txt"]
+            assert "Hola" in archive.read("Primera.txt").decode("utf-8")
+            assert "sin dueño" in archive.read("Segunda.txt").decode("utf-8")
+
+        empty = client.get("/api/transcripts/export.zip")
+        assert empty.status_code == 422
+        assert empty.json()["detail"]["code"] == "export_bundle_empty"
+
+        meta = client.get(f"/api/transcripts/{first.transcript_id}")
+        assert meta.status_code == 200
+        assert meta.json()["id"] == str(first.transcript_id)

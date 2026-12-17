@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import sys
+import wave
 from collections.abc import Callable, Generator, Iterable, Sequence
 from pathlib import Path
 from threading import RLock
@@ -95,6 +96,47 @@ _NVIDIA_RUNTIME_PACKAGES = ("nvidia.cublas", "nvidia.cudnn", "nvidia.cuda_nvrtc"
 # Windows loads these by name through PATH / AddDllDirectory.
 _WINDOWS_CUDA_DLLS = ("cublas64_12.dll", "cudnn64_9.dll")
 _dll_directory_handles: list[object] = []  # AddDllDirectory dies with its handle
+_SAMPLE_RATE = 16_000
+
+
+def _decode_pcm16_wav(audio: BinaryIO) -> object | None:
+    """Decode normalized 16 kHz mono PCM16 WAV into float32 samples without PyAV.
+
+    faster-whisper 1.2.1 decodes streams via ``av.open(..., metadata_errors=...)``,
+    which PyAV 19 removed. V's inference audio is already 16 kHz mono PCM16 WAV,
+    so reading it directly avoids the PyAV 19 TypeError and extra resampling.
+    ponytail: non-matching streams rewind and fall back to faster-whisper's decoder
+    (which requires PyAV < 19 or faster-whisper > 1.2.1).
+    """
+    if not audio.seekable():
+        return None
+    try:
+        start = audio.tell()
+    except OSError:
+        return None
+    try:
+        numpy = importlib.import_module("numpy")
+    except ImportError:
+        return None
+    try:
+        with wave.open(audio, "rb") as reader:
+            if (
+                reader.getcomptype() != "NONE"
+                or reader.getnchannels() != 1
+                or reader.getsampwidth() != 2
+                or reader.getframerate() != _SAMPLE_RATE
+            ):
+                audio.seek(start)
+                return None
+            frames = reader.readframes(reader.getnframes())
+    except (wave.Error, EOFError, OSError):
+        audio.seek(start)
+        return None
+    if len(frames) % 2 != 0:
+        audio.seek(start)
+        return None
+    pcm = numpy.frombuffer(frames, dtype="<i2")
+    return cast(object, pcm.astype(numpy.float32) / 32768.0)
 
 
 def _nvidia_package_roots() -> list[Path]:
@@ -419,8 +461,13 @@ class FasterWhisperProvider:
             "Callable[..., tuple[Iterable[_EngineSegment], _EngineInfo]]",
             engine.transcribe,
         )
+        decoded = (
+            _decode_pcm16_wav(audio)
+            if self._engine_factory is _default_engine_factory
+            else None
+        )
         raw_segments, info = transcribe(
-            audio,
+            audio if decoded is None else decoded,
             language=options.language,
             word_timestamps=word_timestamps,
             clip_timestamps=(
