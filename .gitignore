@@ -110,6 +110,7 @@ cache/
 !tests/fixtures/media/synthetic-tone.opus
 !tests/fixtures/media/synthetic-tone.wav
 !tests/fixtures/media/synthetic-tone.webm
+!tests/fixtures/media/synthetic-gracias.wav
 
 # Editors and OS metadata
 .idea/

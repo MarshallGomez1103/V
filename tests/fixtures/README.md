@@ -1,6 +1,6 @@
 # Synthetic media fixtures
 
-The six files in `media/` contain the same 440 Hz mathematical sine wave:
+The six `synthetic-tone.*` files in `media/` contain the same 440 Hz mathematical sine wave:
 0.25 seconds, one channel, generated at 16 kHz. They contain no speech,
 personal data, or third-party recording.
 
@@ -38,3 +38,25 @@ generated at 16 kHz. This is expected behavior for both `.opus` and WebM.
 | `synthetic-tone.ogg` | 3,622 | `d9d96e65b0fb292a53868f6a412dcc4ade47e30586bae10822802263823017fd` |
 | `synthetic-tone.opus` | 867 | `3255e94afd95eb8fd68d7072a8d4386db400cd0b776f8d55428a4746227186f7` |
 | `synthetic-tone.webm` | 1,264 | `b673d57f775551995b9d7519c4c0d31372567e5b6c25ce70abbdc69c517cd063` |
+
+## Synthetic speech acceptance clip
+
+`media/synthetic-gracias.wav` is a 9.5 s, 16 kHz mono PCM16 WAV synthesized
+locally with `espeak-ng` (no human voice, no personal data, no external media;
+distributed under the repository's MIT license).
+
+Script:
+`Buenos días. Hoy probamos la transcripción local con este audio de prueba. Gracias por escuchar. Todo funciona correctamente.`
+
+Generation command:
+
+```bash
+TMPWAV=$(mktemp --suffix=.wav)
+espeak-ng -v es -s 145 -w "$TMPWAV" "Buenos días. Hoy probamos la transcripción local con este audio de prueba. Gracias por escuchar. Todo funciona correctamente."
+ffmpeg -hide_banner -loglevel error -y -i "$TMPWAV" -ac 1 -ar 16000 -fflags +bitexact -flags:a +bitexact -map_metadata -1 -c:a pcm_s16le tests/fixtures/media/synthetic-gracias.wav
+rm -f "$TMPWAV"
+```
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `synthetic-gracias.wav` | 304,032 | `cb6280201ee6cb5494b77ab624fe46ce09030837b5ebbff386ffd6a7d7a04299` |
