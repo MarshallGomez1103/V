@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from typing import Final
 
 from voz.application.ports.transcription import TranscriptionSegment
@@ -79,7 +80,17 @@ def _has_repeated_ngram(tokens: list[str]) -> bool:
 
 def _is_hallucination_phrase(text: str) -> bool:
     # Accents are dropped so "Suscríbete" matches; the stored text is untouched.
-    return " ".join(_tokens(_strip_accents(text))) in _HALLUCINATION_PHRASES
+    return normalize_phrase(text) in _HALLUCINATION_PHRASES
+
+
+def normalize_phrase(text: str) -> str:
+    """Accent-stripped, lowercase, punctuation-free form for comparisons."""
+    return " ".join(_tokens(_strip_accents(text)))
+
+
+def is_hallucination_phrase(text: str) -> bool:
+    """True when normalized ``text`` matches a known Whisper hallucination phrase."""
+    return _is_hallucination_phrase(text)
 
 
 def _strip_accents(text: str) -> str:
@@ -135,11 +146,34 @@ def quality_flags(
     return tuple(flag for flag in ALL_FLAGS if flag in found)
 
 
+def sequence_quality_flags(
+    segments: Sequence[TranscriptionSegment],
+    *,
+    audio_duration_ms: int | None = None,
+) -> tuple[tuple[str, ...], ...]:
+    """Merge per-segment and cross-segment loop flags in ``ALL_FLAGS`` order."""
+    from voz.application.loop_detection import detect_cross_segment_loops
+
+    if not segments:
+        return ()
+    cross = detect_cross_segment_loops(segments)
+    merged: list[tuple[str, ...]] = []
+    for index, segment in enumerate(segments):
+        found = set(quality_flags(segment, audio_duration_ms=audio_duration_ms))
+        found.update(cross[index])
+        merged.append(tuple(flag for flag in ALL_FLAGS if flag in found))
+    return tuple(merged)
+
+
 __all__ = [
     "ALL_FLAGS",
+    "COMPRESSION_RATIO_LIMIT",
     "LOW_CONFIDENCE",
     "OUT_OF_BOUNDS",
     "REPETITION",
     "SILENCE_HALLUCINATION",
+    "is_hallucination_phrase",
+    "normalize_phrase",
     "quality_flags",
+    "sequence_quality_flags",
 ]
