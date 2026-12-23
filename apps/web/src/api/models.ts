@@ -34,6 +34,7 @@ export interface ModelView {
   runtime_available: boolean
   model_id: string
   display_name: string
+  display_name_code?: string | null
   /** null en diarización: sus artefactos son assets de release verificados por SHA-256. */
   source: string | null
   revision: string | null
@@ -137,6 +138,18 @@ export function capabilityLabel(capability: string, t: Translate): string {
   return Object.hasOwn(MESSAGES, key) ? t(key as MessageKey) : capability
 }
 
+/** Translated model name when the backend sends a known code; otherwise raw display name. */
+export function modelDisplayName(
+  item: { display_name: string; display_name_code?: string | null; model_id?: string },
+  t: Translate,
+): string {
+  const code = item.display_name_code
+  if (typeof code === 'string' && Object.hasOwn(MESSAGES, code)) {
+    return t(code as MessageKey)
+  }
+  return item.display_name.trim() || item.model_id || ''
+}
+
 /** Capacidades ordenadas y traducidas; `omit` quita la que ya da nombre a la sección. */
 export function capabilityLabels(
   model: ModelView,
@@ -203,6 +216,7 @@ function isModelView(value: unknown): value is ModelView {
     typeof value.runtime_available === 'boolean' &&
     typeof value.model_id === 'string' &&
     typeof value.display_name === 'string' &&
+    (value.display_name_code === undefined || isNullableString(value.display_name_code)) &&
     isNullableString(value.source) &&
     isNullableString(value.revision) &&
     typeof value.license === 'string' &&

@@ -72,3 +72,23 @@ def test_lowest_measured_wer_wins() -> None:
 def test_shipped_measurements_only_name_known_profiles() -> None:
     assert MEASUREMENTS
     assert {m.profile for m in MEASUREMENTS} <= {e.profile.name for e in PROFILES}
+
+
+def test_profiles_and_recommendations_carry_i18n_codes_with_legacy_fields() -> None:
+    by_name = {entry.profile.name: entry for entry in PROFILES}
+    assert by_name["default"].label_code == "profile.default.label"
+    assert by_name["default"].description_code == "profile.default.description"
+    assert by_name["academic"].label_code == "profile.academic.label"
+    assert by_name["academic"].description_code == "profile.academic.description"
+
+    es_rec = recommend_profile("es-CO")
+    assert es_rec.evidence_code == "profile.evidence.measured_es_default"
+    assert dict(es_rec.evidence_params) == {"date": "2026-09-30", "wer": "1.66"}
+
+    fr_rec = recommend_profile("fr")
+    assert fr_rec.evidence_code == "profile.evidence.unmeasured_language"
+    assert dict(fr_rec.evidence_params) == {"language": "fr"}
+
+    none_rec = recommend_profile(None)
+    assert none_rec.evidence_code == "profile.evidence.no_language"
+    assert dict(none_rec.evidence_params) == {}

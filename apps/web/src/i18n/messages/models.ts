@@ -182,4 +182,28 @@ export const models = {
     'Having the key sends nothing: only a job you choose with this provider uploads audio.',
   ],
   'prov.privacy': ['Política de privacidad de {label}', '{label} privacy policy'],
+
+  'model.name.faster_whisper.tiny': ['Faster Whisper Tiny (rápido)', 'Faster Whisper Tiny (fast)'],
+  'model.name.faster_whisper.base': ['Faster Whisper Base (rápido)', 'Faster Whisper Base (fast)'],
+  'model.name.faster_whisper.small': ['Faster Whisper Small (rápido)', 'Faster Whisper Small (fast)'],
+  'model.name.faster_whisper.medium': ['Faster Whisper Medium (calidad)', 'Faster Whisper Medium (quality)'],
+  'model.name.faster_whisper.large_v3': ['Faster Whisper Large v3 (calidad)', 'Faster Whisper Large v3 (quality)'],
+  'model.name.faster_whisper.turbo': ['Faster Whisper Turbo (rápido)', 'Faster Whisper Turbo (fast)'],
+  'model.name.diarization.sherpa_default': [
+    'Separación de hablantes (sherpa-onnx)',
+    'Speaker separation (sherpa-onnx)',
+  ],
+  'model.name.tts.piper_es_mx_ald': ['Piper español (México) · ald', 'Piper Spanish (Mexico) · ald'],
+  'model.name.tts.piper_es_mx_claude': [
+    'Piper español (México) · claude (int8)',
+    'Piper Spanish (Mexico) · claude (int8)',
+  ],
+  'model.name.tts.piper_es_es_davefx': ['Piper español (España) · davefx', 'Piper Spanish (Spain) · davefx'],
+  'model.name.tts.piper_en_us_lessac': ['Piper inglés (EE. UU.) · lessac', 'Piper English (US) · lessac'],
+  'model.name.tts.kitten_nano_en': ['KittenTTS nano inglés', 'KittenTTS nano English'],
+  'model.name.tts.kitten_mini_en': ['KittenTTS mini inglés', 'KittenTTS mini English'],
+  'model.name.tts.kokoro_multi': [
+    'Kokoro multilingüe (calidad, lento)',
+    'Kokoro multilingual (quality, slow)',
+  ],
 } as const satisfies Catalog

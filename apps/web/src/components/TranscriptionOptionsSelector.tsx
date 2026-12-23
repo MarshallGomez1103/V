@@ -9,6 +9,7 @@ import {
   TileGroup,
 } from '@carbon/react'
 
+import { modelDisplayName } from '../api/models'
 import {
   getTranscriptionOptions,
   type BlockingReason,
@@ -290,7 +291,7 @@ export function TranscriptionOptionsSelector({
                   <span className="voz-option">
                     <span className="voz-option__title">
                       <strong id={titleId}>
-                        {option.display_name.trim() || option.model_id}
+                        {modelDisplayName(option, t)}
                       </strong>
                       {cloud ? <CloudBadge plain /> : null}
                       {!cloud && option.recommendation?.recommended ? (
@@ -366,7 +367,7 @@ export function TranscriptionOptionsSelector({
                       <li key={option.option_id} className="voz-unavailable__item">
                         <span className="voz-option__title">
                           <strong>
-                            {option.display_name.trim() || option.model_id}
+                            {modelDisplayName(option, t)}
                           </strong>
                           {cloud ? <CloudBadge /> : null}
                         </span>

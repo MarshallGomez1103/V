@@ -538,3 +538,40 @@ def test_list_exposes_device_languages_license_id_and_published_figures() -> Non
         (figure,),
     )
     assert (tts.device, tts.languages, tts.ram_bytes) == ("cpu_only", ("es",), 9)
+    assert tiny.display_name_code == "model.name.faster_whisper.tiny"
+    assert tts.display_name_code is None
+
+
+def test_list_assigns_display_name_codes_only_for_built_in_models() -> None:
+    diar = ModelDescriptor(
+        provider_id="diarization",
+        model_id="sherpa-default",
+        display_name="Speaker separation (sherpa-onnx)",
+        capabilities=frozenset({ModelCapability.DIARIZATION}),
+    )
+    piper = ModelDescriptor(
+        provider_id="sherpa-onnx-tts",
+        model_id="piper-es_MX-ald-medium",
+        display_name="Piper Spanish (Mexico) · ald",
+        capabilities=frozenset({ModelCapability.SYNTHESIS}),
+    )
+    custom = ModelDescriptor(
+        provider_id="faster-whisper",
+        model_id="custom-abc123",
+        display_name="My Custom Model",
+        capabilities=frozenset({ModelCapability.TRANSCRIPTION}),
+    )
+
+    class Facts:
+        def entries(self) -> tuple[Entry, ...]:
+            return (
+                Entry(diar, (Item(1),), kind="diarization"),
+                Entry(piper, (Item(1),), kind="tts"),
+                Entry(custom, (Item(1),)),
+            )
+
+    d_item, p_item, c_item = ListModels(Facts(), Store()).execute().models
+    assert d_item.display_name_code == "model.name.diarization.sherpa_default"
+    assert p_item.display_name_code == "model.name.tts.piper_es_mx_ald"
+    assert c_item.display_name_code is None
+    assert c_item.display_name == "My Custom Model"

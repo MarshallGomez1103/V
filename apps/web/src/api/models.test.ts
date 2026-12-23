@@ -9,6 +9,7 @@ import {
   capabilityLabel,
   capabilityLabels,
   messageForModelError,
+  modelDisplayName,
   modelGroup,
   ModelApiError,
   type ModelView,
@@ -290,5 +291,41 @@ describe('agrupación y etiquetas de capacidades', () => {
       'GPU',
       'zeta',
     ])
+  })
+
+  it('modelDisplayName translates known codes and falls back to display_name', () => {
+    expect(
+      modelDisplayName(
+        {
+          display_name: 'Faster Whisper Turbo (fast)',
+          display_name_code: 'model.name.faster_whisper.turbo',
+          model_id: 'turbo',
+        },
+        es,
+      ),
+    ).toBe('Faster Whisper Turbo (rápido)')
+    expect(
+      modelDisplayName(
+        {
+          display_name: 'Faster Whisper Turbo (fast)',
+          display_name_code: 'model.name.faster_whisper.turbo',
+          model_id: 'turbo',
+        },
+        en,
+      ),
+    ).toBe('Faster Whisper Turbo (fast)')
+    expect(
+      modelDisplayName(
+        {
+          display_name: 'My Local Model',
+          display_name_code: 'model.name.unknown',
+          model_id: 'custom-1',
+        },
+        es,
+      ),
+    ).toBe('My Local Model')
+    expect(modelDisplayName({ display_name: '   ', model_id: 'fallback-id' }, en)).toBe(
+      'fallback-id',
+    )
   })
 })

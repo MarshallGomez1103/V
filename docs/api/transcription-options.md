@@ -12,6 +12,7 @@ rules: [README.md](README.md).
 | `provider_id` | Identifier of the known adapter; it does not prove its runtime is installed. |
 | `model_id`, `source`, `revision` | Model and pinned provenance. `source` and `revision` are null for a known entry that has no local revision yet. A SHA is never invented. |
 | `display_name` | Human-readable model name. |
+| `display_name_code` | Optional translation key for built-in catalog models, or `null` for custom/cloud models. |
 | `profile` | The full `ProcessingProfile`: name, device preference, ordered GPU precisions and CPU precision. It is not the model nor the chosen execution. |
 | `installation_status` | `registered` if a valid V manifest matches identity, canonical location and a time-zone-aware timestamp. `not_registered` if no valid record is found for that known option. An invalid manifest is not the same as the weights being physically absent. |
 | `files_available` | Shallow check of `model.bin`, `config.json`, `tokenizer.json` and the vocabulary that corresponds to the model (`vocabulary.txt` in tiny/base/small/medium, `vocabulary.json` in large-v3/turbo): regular, non-empty files, no symlinks. It does not validate content, checksums or integrity. |

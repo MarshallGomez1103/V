@@ -31,11 +31,20 @@ export const errors = {
     'The API returned an invalid file.',
   ],
   'err.upload.generic': ['No se pudo importar el archivo.', 'Could not import the file.'],
+  'err.upload.media_empty': ['El archivo está vacío.', 'The uploaded file is empty.'],
   'err.project.project_name_invalid': [
     'El nombre no es válido.',
     'The name is not valid.',
   ],
   'err.project.project_not_found': ['La carpeta ya no existe.', 'The folder no longer exists.'],
+  'err.project.project_delete_forbidden': [
+    'Para borrar la carpeta hace falta confirmación desde la interfaz.',
+    'Deleting the folder requires confirmation from the interface.',
+  ],
+  'err.project.project_delete_failed': [
+    'No se pudieron borrar los archivos de la carpeta. No se eliminó nada; inténtalo de nuevo.',
+    'The folder files could not be deleted. Nothing was removed; try again.',
+  ],
   'err.project.generic': [
     'No se pudo completar la operación.',
     'Could not complete the operation.',
@@ -108,6 +117,10 @@ export const errors = {
   'err.job.diarization_models_missing': [
     'Falta el modelo de hablantes. Descárgalo desde la sección Hablantes y vuelve a intentarlo.',
     'The speaker model is missing. Download it from the Speakers section and try again.',
+  ],
+  'err.job.diarization_options_invalid': [
+    'Las opciones de hablantes no son válidas. Revisa el número de hablantes.',
+    'The speaker options are not valid. Check the number of speakers.',
   ],
   'err.job.job_clip_invalid': [
     'El tramo elegido no es válido: debe durar al menos 1 segundo y el fin debe ir después del inicio.',

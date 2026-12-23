@@ -25,6 +25,7 @@ import {
   installModel,
   messageForModelError,
   MODEL_GROUPS,
+  modelDisplayName,
   modelGroup,
   ModelApiError,
   type InstallMethod,
@@ -189,7 +190,7 @@ function DownloadDialog({
       open
       size="sm"
       closeButtonLabel={t('common.close')}
-      modalHeading={t('mm.download.title', { name: model.display_name })}
+      modalHeading={t('mm.download.title', { name: modelDisplayName(model, t) })}
       primaryButtonText={t('mm.download.confirm')}
       secondaryButtonText={t('common.cancel')}
       onRequestClose={onClose}
@@ -262,7 +263,7 @@ function DeleteDialog({
       danger
       size="sm"
       closeButtonLabel={t('common.close')}
-      modalHeading={t('mm.delete.title', { name: model.display_name })}
+      modalHeading={t('mm.delete.title', { name: modelDisplayName(model, t) })}
       primaryButtonText={busy ? t('mm.delete.busy') : t('common.delete')}
       secondaryButtonText={t('common.cancel')}
       primaryButtonDisabled={!matches || busy}
@@ -364,7 +365,7 @@ function NameCell({
   return (
     <div className="voz-model">
       <div className="voz-model__head">
-        <strong className="voz-model__name">{model.display_name}</strong>
+        <strong className="voz-model__name">{modelDisplayName(model, t)}</strong>
         {model.key === RECOMMENDED_KEY ? (
           <Tag type="green" size="sm">
             <Term definition="opt.recommended.def">{t('opt.recommended')}</Term>
@@ -440,7 +441,7 @@ function ActionsCell({
         <ProgressBar
           size="small"
           hideLabel
-          label={t('mm.progress', { name: model.display_name })}
+          label={t('mm.progress', { name: modelDisplayName(model, t) })}
           helperText={describeTask(active, t)}
           {...(active.total_bytes > 0 && percent !== null
             ? { value: active.done_bytes, max: active.total_bytes }
@@ -537,7 +538,7 @@ function ModelTable({
   const cellOf = (model: ModelView, key: string): string | number => {
     switch (key) {
       case 'name':
-        return model.display_name
+        return modelDisplayName(model, t)
       case 'status':
         return statusOf(model, t)
       case 'profile':

@@ -146,4 +146,42 @@ describe('ProfileSelector', () => {
     expect(await screen.findByRole('radio', { name: /Academic/ })).toBeDefined()
     expect(screen.getByText(/no hay recomendación|There is a recommended profile/i)).toBeDefined()
   })
+
+  it('usa label_code, description_code y evidence_code con respaldo al texto sin código', async () => {
+    const { setLang } = await import('../i18n/i18n')
+    setLang('en')
+    stubFetch({
+      default: 'default',
+      profiles: [
+        {
+          name: 'default',
+          label: 'Estándar',
+          label_code: 'profile.default.label',
+          description: 'Desc ES',
+          description_code: 'profile.default.description',
+          parameters: {},
+        },
+        {
+          name: 'custom',
+          label: 'Fallback Label',
+          label_code: 'profile.unknown.label',
+          description: 'Fallback Desc',
+          description_code: 'profile.unknown.description',
+          parameters: {},
+        },
+      ],
+      recommendation: {
+        ...UNMEASURED,
+        evidence: 'sin medición para el idioma «fr»',
+        evidence_code: 'profile.evidence.unmeasured_language',
+        evidence_params: { language: 'fr' },
+      },
+    })
+    render(<ProfileSelector value={null} onChange={() => undefined} language="fr" />)
+
+    expect(await screen.findByRole('radio', { name: /Standard/ })).toBeDefined()
+    expect(screen.getByRole('radio', { name: /Fallback Label/ })).toBeDefined()
+    expect(screen.getByText(/Fallback Desc/)).toBeDefined()
+    expect(screen.getByText(/No measurement for language "fr"/)).toBeDefined()
+  })
 })

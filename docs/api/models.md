@@ -42,6 +42,7 @@ HTTP 200. One entry for every catalog model, installed or not.
       "runtime_available": true,
       "model_id": "tiny",
       "display_name": "Faster Whisper Tiny (fast)",
+      "display_name_code": "model.name.faster_whisper.tiny",
       "source": "Systran/faster-whisper-tiny",
       "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
       "license": "MIT",
