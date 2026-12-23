@@ -15,6 +15,10 @@ from voz.application.chunked_transcription import (
     merge_transcription_language,
     owned_chunk_segments,
 )
+from voz.application.language_lock import (
+    can_lock_language,
+    select_locked_language,
+)
 from voz.application.ports.chunk_planner import (
     FIXED_CHUNK_PLAN_VERSION,
     ChunkPlan,
@@ -99,6 +103,7 @@ class RecoverableTranscription:
         cancellation: TranscriptionCancellationToken | None = None,
         shutdown: TranscriptionCancellationToken | None = None,
         progress_range: tuple[float, float] = (0.0, 1.0),
+        lock_language: bool = True,
     ) -> RecoverableTranscriptionOutcome:
         """Transcribe the missing chunks.
 
@@ -137,6 +142,12 @@ class RecoverableTranscription:
         for checkpoint in existing:
             output.extend(checkpoint.segments)
             language = merge_transcription_language(language, checkpoint.language)
+
+        locking = lock_language and len(chunks) > 1 and can_lock_language(options)
+        plan_start_ms = chunks[0].owned_start_ms if chunks else 0
+        locked_language: str | None = (
+            language if (locking and language is not None) else None
+        )
 
         current_job = job
         engine_token = (
@@ -194,6 +205,7 @@ class RecoverableTranscription:
                         options=replace(
                             options,
                             clip=None,
+                            language=(locked_language if locking else options.language),
                             on_position=position_callback(chunk, len(existing)),
                         ),
                         cancellation=engine_token,
@@ -222,7 +234,19 @@ class RecoverableTranscription:
                 )
 
             owned = owned_chunk_segments(chunk, result.segments)
-            language = merge_transcription_language(language, result.language)
+            chunk_language = result.language
+            if locking and locked_language is None:
+                has_speech = any(item.text.strip() for item in owned)
+                locked_language = select_locked_language(
+                    locked_language,
+                    chunk_end_ms=chunk.owned_end_ms,
+                    start_ms=plan_start_ms,
+                    detected_language=result.language,
+                    has_speech=has_speech,
+                )
+                if not has_speech and locked_language is None:
+                    chunk_language = None
+            language = merge_transcription_language(language, chunk_language)
             completed_count = len(existing) + 1
             progress = completed_count / len(chunks)
             stage = max(progress, current_job.stage_progress or 0.0)
@@ -244,7 +268,7 @@ class RecoverableTranscription:
                 model_revision=options.model.revision,
                 requested_language=options.language,
                 segments=owned,
-                language=result.language,
+                language=chunk_language,
                 progress=progress,
                 job_progress=current_job.progress,
                 completed_at=current_job.updated_at,

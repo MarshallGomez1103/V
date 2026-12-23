@@ -216,6 +216,7 @@ def harness(
     provider: Provider | None = None,
     derivative: bool = True,
     audio_preparer: InferenceAudioPreparer | None = None,
+    model: ModelDescriptor = DESCRIPTOR,
 ) -> Harness:
     engine = create_sqlite_engine((tmp_path / "voz.db").absolute())
     metadata.create_all(engine)
@@ -234,7 +235,7 @@ def harness(
         JobSelection(
             job_id=job.id,
             option_id="option-v1-fixture",
-            model=DESCRIPTOR,
+            model=model,
             execution=None,
             language=None,
             created_at=BASE_TIME,
@@ -994,7 +995,9 @@ def test_runner_redecodes_flagged_span_and_skips_cloud_providers(
             cancellation: TranscriptionCancellationToken | None = None,
         ) -> TranscriptionResult:
             clean = super().transcribe(
-                audio=audio, options=options, cancellation=cancellation
+                audio=audio,
+                options=replace(options, model=DESCRIPTOR),
+                cancellation=cancellation,
             )
             (segment,) = clean.segments
             if options.quality_profile is not None and (
@@ -1034,6 +1037,52 @@ def test_runner_redecodes_flagged_span_and_skips_cloud_providers(
     assert len(cloud_segments) == 3
     assert all("auto_redecoded" not in s.quality_flags for s in cloud_segments)
     cloud_fixture.engine.dispose()
+
+
+def test_runner_passes_locked_detected_language_to_redecode(tmp_path: Path) -> None:
+    redecode_languages: list[str | None] = []
+
+    class _DetectAndLoopProvider(Provider):
+        def transcribe(
+            self,
+            *,
+            audio: BinaryIO,
+            options: TranscriptionOptions,
+            cancellation: TranscriptionCancellationToken | None = None,
+        ) -> TranscriptionResult:
+            clean = super().transcribe(
+                audio=audio,
+                options=replace(options, model=DESCRIPTOR),
+                cancellation=cancellation,
+            )
+            (segment,) = clean.segments
+            if options.quality_profile is not None and (
+                options.quality_profile.name == "redecode"
+            ):
+                redecode_languages.append(options.language)
+                return TranscriptionResult(
+                    (TranscriptionSegment(0, segment.end_ms, "Texto limpio."),), "es"
+                )
+            return TranscriptionResult(
+                (TranscriptionSegment(0, segment.end_ms, " Thank you."),), "es"
+            )
+
+    detect_model = replace(
+        DESCRIPTOR,
+        capabilities=frozenset(
+            {ModelCapability.TRANSCRIPTION, ModelCapability.LANGUAGE_DETECTION}
+        ),
+    )
+    fixture = harness(
+        tmp_path,
+        provider=_DetectAndLoopProvider(),
+        model=detect_model,
+    )
+    finished = fixture.runner.run_job(fixture.job.id)
+    assert finished is not None
+    assert finished.state is TranscriptionJobState.COMPLETED
+    assert redecode_languages == ["es"]
+    fixture.engine.dispose()
 
 
 class _FlakyJobs:

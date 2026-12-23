@@ -72,7 +72,7 @@ from voz.application.quality_flags import AUTO_REDECODED, sequence_quality_flags
 from voz.application.recoverable_transcription import RecoverableTranscription
 from voz.application.redecode_flagged import redecode_flagged_spans
 from voz.application.runner_support import AnyEventToken, not_before
-from voz.domain.entities.model_descriptor import ModelDescriptor
+from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.segment import Segment
 from voz.domain.entities.transcript import Transcript
 from voz.domain.entities.transcription_job import (
@@ -546,6 +546,12 @@ class JobRunner:
                             if self.fallback_redecode_for is None
                             else self.fallback_redecode_for(selection)
                         )
+                        effective_language = selection.language or (
+                            result.language
+                            if ModelCapability.LANGUAGE_DETECTION
+                            in selection.model.capabilities
+                            else None
+                        )
                         try:
                             redecoded = redecode_flagged_spans(
                                 result.segments,
@@ -553,7 +559,7 @@ class JobRunner:
                                 provider=self.provider_for(selection),
                                 options=TranscriptionOptions(
                                     model=selection.model,
-                                    language=selection.language,
+                                    language=effective_language,
                                     glossary=selection.glossary,
                                     quality_profile=selection.quality_profile,
                                     prompt=selection.prompt,

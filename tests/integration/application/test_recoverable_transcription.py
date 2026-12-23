@@ -791,3 +791,184 @@ def test_resumes_v1_checkpoints_with_fixed_plan_even_when_v2_planner_configured(
     ] * 2
     engine.dispose()
     engine2.dispose()
+
+
+def test_auto_detect_locks_language_across_chunks_and_resume(
+    tmp_path: Path,
+) -> None:
+    detect_model = replace(
+        DESCRIPTOR,
+        capabilities=frozenset(
+            {ModelCapability.TRANSCRIPTION, ModelCapability.LANGUAGE_DETECTION}
+        ),
+    )
+
+    class _LangRecordingProvider:
+        provider_id = "fake-asr"
+
+        def __init__(self, responses: list[TranscriptionResult]) -> None:
+            self.seen_languages: list[str | None] = []
+            self._responses = responses
+
+        def transcribe(
+            self,
+            *,
+            audio: BinaryIO,
+            options: TranscriptionOptions,
+            cancellation: TranscriptionCancellationToken | None = None,
+        ) -> TranscriptionResult:
+            del audio, cancellation
+            self.seen_languages.append(options.language)
+            return self._responses.pop(0)
+
+    job, engine = _seed_job((tmp_path / "lock.sqlite3").absolute())
+    jobs = SqliteTranscriptionJobRepository(engine)
+    checkpoints = SqliteTranscriptionCheckpointStore(engine)
+    options = TranscriptionOptions(model=detect_model, language=None)
+
+    first = _LangRecordingProvider(
+        [TranscriptionResult((TranscriptionSegment(0, 30_000, "hola"),), "es")]
+    )
+    with pytest.raises(SimulatedCrash):
+        RecoverableTranscription(
+            first,
+            _AudioSource(),
+            checkpoints,
+            jobs,
+            clock=lambda: BASE_TIME + timedelta(seconds=1),
+        ).execute(
+            job=job,
+            duration_ms=65_000,
+            options=options,
+            chunk_duration_ms=25_000,
+            overlap_ms=5_000,
+            on_progress=lambda progress: (_ for _ in ()).throw(SimulatedCrash),
+        )
+    assert first.seen_languages == [None]
+    saved = checkpoints.list_for_job(job.id)
+    assert len(saved) == 1
+    assert saved[0].requested_language is None
+    assert saved[0].language == "es"
+
+    resumed_job = jobs.get(job.id)
+    assert resumed_job is not None
+    second = _LangRecordingProvider(
+        [
+            TranscriptionResult((TranscriptionSegment(5_000, 30_000, "dos"),), "es"),
+            TranscriptionResult((TranscriptionSegment(5_000, 20_000, "tres"),), "es"),
+        ]
+    )
+    outcome = RecoverableTranscription(
+        second,
+        _AudioSource(),
+        checkpoints,
+        jobs,
+        clock=lambda: BASE_TIME + timedelta(seconds=2),
+    ).execute(
+        job=resumed_job,
+        duration_ms=65_000,
+        options=options,
+        chunk_duration_ms=25_000,
+        overlap_ms=5_000,
+    )
+    assert second.seen_languages == ["es", "es"]
+    assert outcome.result.language == "es"
+    assert all(cp.requested_language is None for cp in checkpoints.list_for_job(job.id))
+    engine.dispose()
+
+
+def test_silent_intro_chunk_does_not_lock_wrong_language(tmp_path: Path) -> None:
+    detect_model = replace(
+        DESCRIPTOR,
+        capabilities=frozenset(
+            {ModelCapability.TRANSCRIPTION, ModelCapability.LANGUAGE_DETECTION}
+        ),
+    )
+
+    class _SilentThenSpeechProvider:
+        provider_id = "fake-asr"
+
+        def __init__(self) -> None:
+            self.seen_languages: list[str | None] = []
+            self._responses = [
+                TranscriptionResult((), "en"),
+                TranscriptionResult(
+                    (TranscriptionSegment(5_000, 30_000, "buenos días"),), "es"
+                ),
+                TranscriptionResult(
+                    (TranscriptionSegment(5_000, 20_000, "adiós"),), "es"
+                ),
+            ]
+
+        def transcribe(
+            self,
+            *,
+            audio: BinaryIO,
+            options: TranscriptionOptions,
+            cancellation: TranscriptionCancellationToken | None = None,
+        ) -> TranscriptionResult:
+            del audio, cancellation
+            self.seen_languages.append(options.language)
+            return self._responses.pop(0)
+
+    job, engine = _seed_job((tmp_path / "silent_intro.sqlite3").absolute())
+    jobs = SqliteTranscriptionJobRepository(engine)
+    checkpoints = SqliteTranscriptionCheckpointStore(engine)
+    provider = _SilentThenSpeechProvider()
+    outcome = RecoverableTranscription(
+        provider,
+        _AudioSource(),
+        checkpoints,
+        jobs,
+        clock=lambda: BASE_TIME + timedelta(seconds=1),
+    ).execute(
+        job=job,
+        duration_ms=65_000,
+        options=TranscriptionOptions(model=detect_model, language=None),
+        chunk_duration_ms=25_000,
+        overlap_ms=5_000,
+    )
+    assert provider.seen_languages == [None, None, "es"]
+    assert outcome.result.language == "es"
+    engine.dispose()
+
+
+def test_no_language_detection_capability_keeps_language_none(
+    tmp_path: Path,
+) -> None:
+    class _NoDetectProvider:
+        provider_id = "fake-asr"
+
+        def __init__(self) -> None:
+            self.seen_languages: list[str | None] = []
+
+        def transcribe(
+            self,
+            *,
+            audio: BinaryIO,
+            options: TranscriptionOptions,
+            cancellation: TranscriptionCancellationToken | None = None,
+        ) -> TranscriptionResult:
+            del audio, cancellation
+            self.seen_languages.append(options.language)
+            return TranscriptionResult((TranscriptionSegment(0, 20_000, "hola"),), "es")
+
+    job, engine = _seed_job((tmp_path / "nodetect.sqlite3").absolute())
+    jobs = SqliteTranscriptionJobRepository(engine)
+    checkpoints = SqliteTranscriptionCheckpointStore(engine)
+    provider = _NoDetectProvider()
+    RecoverableTranscription(
+        provider,
+        _AudioSource(),
+        checkpoints,
+        jobs,
+        clock=lambda: BASE_TIME + timedelta(seconds=1),
+    ).execute(
+        job=job,
+        duration_ms=65_000,
+        options=TranscriptionOptions(model=DESCRIPTOR, language=None),
+        chunk_duration_ms=25_000,
+        overlap_ms=5_000,
+    )
+    assert provider.seen_languages == [None, None, None]
+    engine.dispose()
