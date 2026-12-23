@@ -84,7 +84,7 @@ class Segment:
         """Return a copy with corrected text, keeping the literal ASR text once."""
 
         _validate_text(text)
-        original = self.original_text if self.edited else self.text
+        original = self.original_text if self.original_text is not None else self.text
         return replace(
             self,
             text=text,

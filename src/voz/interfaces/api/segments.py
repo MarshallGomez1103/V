@@ -14,6 +14,7 @@ from voz.application.edit_segment import (
     SegmentTextInvalid,
 )
 from voz.application.ports.repositories import SegmentRepository
+from voz.application.quality_flags import AUTO_REDECODED
 from voz.application.word_speakers import SpeakerTimeline, word_speaker_ids
 from voz.domain.entities.segment import Segment
 from voz.interfaces.api.errors import api_error
@@ -33,7 +34,7 @@ def segment_view(
     ``timeline`` (the transcript's speaker turns) refines each word's speaker;
     without it words inherit the speaker of their segment.
     """
-    return {
+    item: dict[str, object] = {
         "id": str(segment.id),
         "start_ms": segment.start_ms,
         "end_ms": segment.end_ms,
@@ -62,6 +63,9 @@ def segment_view(
             )
         ],
     }
+    if AUTO_REDECODED in segment.quality_flags and segment.original_text is not None:
+        item["original_text"] = segment.original_text
+    return item
 
 
 def create_segments_router(

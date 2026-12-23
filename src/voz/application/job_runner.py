@@ -15,7 +15,7 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -68,9 +68,11 @@ from voz.application.ports.transcription_job_selection import (
     TranscriptionJobSelectionRepository,
 )
 from voz.application.progress_throttle import ProgressThrottle
-from voz.application.quality_flags import sequence_quality_flags
+from voz.application.quality_flags import AUTO_REDECODED, sequence_quality_flags
 from voz.application.recoverable_transcription import RecoverableTranscription
+from voz.application.redecode_flagged import redecode_flagged_spans
 from voz.application.runner_support import AnyEventToken, not_before
+from voz.domain.entities.model_descriptor import ModelDescriptor
 from voz.domain.entities.segment import Segment
 from voz.domain.entities.transcript import Transcript
 from voz.domain.entities.transcription_job import (
@@ -247,6 +249,10 @@ class JobRunner:
     chunk_duration_ms: int = DEFAULT_CHUNK_DURATION_MS
     overlap_ms: int = DEFAULT_OVERLAP_MS
     chunk_planner: ChunkPlannerPort | None = None
+    fallback_redecode_for: (
+        Callable[[JobSelection], tuple[TranscriptionProvider, ModelDescriptor] | None]
+        | None
+    ) = None
     compute_slot: ComputeSlot = field(default_factory=ComputeSlot)
     """Shared with synthesis (V3-03); the default is a private slot."""
     _queue: queue.Queue[UUID | None] = field(
@@ -442,6 +448,7 @@ class JobRunner:
                 return self._fail(job, JobRunnerFailureCode.DURATION_UNKNOWN.value)
             audio_source = self.audio_source_for(job.project_id, job.media_asset_id)
             result: TranscriptionResult | None = None
+            redecoded_originals: Mapping[int, str] = {}
             persisted = False
             wants_speakers = _wants_diarization(selection)
             transcribe_end = (
@@ -464,7 +471,11 @@ class JobRunner:
                     result = self._result_from_checkpoints(job.id)
                 if not persisted:
                     self._persist_transcript(
-                        job, current, result, media_asset.duration_ms
+                        job,
+                        current,
+                        result,
+                        media_asset.duration_ms,
+                        originals=redecoded_originals,
                     )
                     persisted = True
                 return result
@@ -529,6 +540,45 @@ class JobRunner:
                     if outcome.stopped:
                         raise _Stopping
                     result = outcome.result
+                    if selection.model.provider_id not in self.cloud_provider_ids:
+                        fallback = (
+                            None
+                            if self.fallback_redecode_for is None
+                            else self.fallback_redecode_for(selection)
+                        )
+                        try:
+                            redecoded = redecode_flagged_spans(
+                                result.segments,
+                                audio_source=audio_source,
+                                provider=self.provider_for(selection),
+                                options=TranscriptionOptions(
+                                    model=selection.model,
+                                    language=selection.language,
+                                    glossary=selection.glossary,
+                                    quality_profile=selection.quality_profile,
+                                    prompt=selection.prompt,
+                                ),
+                                duration_ms=media_asset.duration_ms,
+                                fallback_provider=(
+                                    None if fallback is None else fallback[0]
+                                ),
+                                fallback_model=(
+                                    None if fallback is None else fallback[1]
+                                ),
+                                cancellation=stop,
+                            )
+                            result = replace(result, segments=redecoded.segments)
+                            redecoded_originals = redecoded.originals
+                        except Exception as error:
+                            if token.is_cancelled():
+                                return self._finish_cancelled(job)
+                            if self._stopping.is_set():
+                                raise _Stopping from error
+                            _LOG.warning(
+                                "Flagged span re-decode skipped for job %s: %s",
+                                job.id,
+                                error,
+                            )
                 elif job.state is TranscriptionJobState.ALIGNING:
                     # The text is final here: show it before the speakers exist.
                     ensure_transcript(selection)
@@ -739,6 +789,8 @@ class JobRunner:
         selection: JobSelection,
         result: TranscriptionResult,
         audio_duration_ms: int | None = None,
+        *,
+        originals: Mapping[int, str] | None = None,
     ) -> None:
         transcript_id = transcript_id_for(job.id)
         # Identities are deterministic, so a crash between the transcript insert
@@ -764,6 +816,10 @@ class JobRunner:
             # whitespace-only span has no literal text to keep.
             text = item.text.strip()
             if text and segment_id not in stored:
+                original_text = None if originals is None else originals.get(index)
+                flags = batch_flags[index]
+                if original_text is not None and AUTO_REDECODED not in flags:
+                    flags = (*flags, AUTO_REDECODED)
                 self.segments.add(
                     Segment(
                         transcript_id,
@@ -773,8 +829,9 @@ class JobRunner:
                         id=segment_id,
                         words=_domain_words(segment_id, item),
                         # S13.04: hints only; ``text`` stays the literal ASR output.
-                        quality_flags=batch_flags[index],
+                        quality_flags=flags,
                         avg_logprob=item.avg_logprob,
+                        original_text=original_text,
                     )
                 )
 

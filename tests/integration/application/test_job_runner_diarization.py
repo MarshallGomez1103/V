@@ -120,7 +120,11 @@ class FakeAsr:
         starts = range(0, duration_ms, step)
         return TranscriptionResult(
             tuple(
-                TranscriptionSegment(start, min(start + step, duration_ms), f"t{start}")
+                TranscriptionSegment(
+                    start,
+                    min(start + step, duration_ms),
+                    f"t{duration_ms}-{start}",
+                )
                 for start in starts
             ),
             "es",
