@@ -31,7 +31,11 @@ from voz.application.ports.transcription_options import (
     ModelRegistration,
     RuntimeAvailability,
 )
-from voz.application.quality_profiles import ACADEMIC_PROFILE, DEFAULT_PROFILE
+from voz.application.quality_profiles import (
+    ACADEMIC_PROFILE,
+    DEFAULT_PROFILE,
+    LONG_FORM_PROFILE,
+)
 from voz.domain.entities.media_asset import MediaAsset
 from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.processing_profile import (
@@ -697,3 +701,58 @@ def test_local_option_never_needs_consent() -> None:
     _start_cloud(create)
 
     assert len(jobs.items) == 1
+
+
+@pytest.mark.parametrize(
+    ("duration_ms", "clip", "profile", "expected_name"),
+    [
+        (9 * 60 * 1_000 + 59_000, None, None, "default"),
+        (10 * 60 * 1_000, None, None, "default"),
+        (10 * 60 * 1_000 + 1, None, None, "long_form"),
+        (15 * 60 * 1_000, TranscriptionClip(0, 3 * 60 * 1_000), None, "default"),
+        (15 * 60 * 1_000, None, "default", "default"),
+        (15 * 60 * 1_000, None, "academic", "academic"),
+        (5 * 60 * 1_000, None, "long_form", "long_form"),
+        (None, None, None, "default"),
+    ],
+)
+def test_default_profile_selects_long_form_over_ten_minutes(
+    duration_ms: int | None,
+    clip: TranscriptionClip | None,
+    profile: str | None,
+    expected_name: str,
+) -> None:
+    asset = MediaAsset(PROJECT.id, "b" * 64, "long.wav", 10, duration_ms=duration_ms)
+    create, _, selections = use_case()
+    create = replace(create, media_assets=MediaAssets(asset))
+
+    created = create.execute(
+        project_id=PROJECT.id,
+        media_asset_id=asset.id,
+        option_id=option_identity(MODEL),
+        profile=profile,
+        clip=clip,
+    )
+
+    expected = {
+        "default": DEFAULT_PROFILE,
+        "academic": ACADEMIC_PROFILE,
+        "long_form": LONG_FORM_PROFILE,
+    }[expected_name]
+    assert selections.items[created.job.id].quality_profile == expected
+
+
+def test_native_asr_with_long_audio_keeps_none_profile_when_unspecified() -> None:
+    native = replace(MODEL, provider_id="sherpa-onnx-asr")
+    asset = MediaAsset(PROJECT.id, "c" * 64, "long.wav", 10, duration_ms=15 * 60_000)
+    create, _, _ = use_case(model=native)
+    create = replace(create, media_assets=MediaAssets(asset))
+
+    created = create.execute(
+        project_id=PROJECT.id,
+        media_asset_id=asset.id,
+        option_id=option_identity(native),
+        profile=None,
+    )
+
+    assert created.selection.quality_profile is None

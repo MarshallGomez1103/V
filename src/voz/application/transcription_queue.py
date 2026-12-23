@@ -12,11 +12,14 @@ it holds exactly those, and each job keeps the project its recording lives in.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from uuid import UUID
 
-from voz.application.create_transcription_job import CreateTranscriptionJob
+from voz.application.create_transcription_job import (
+    CreateTranscriptionJob,
+    default_profile_for_duration,
+)
 from voz.application.job_runner import JobNotFound, JobTerminal, transcript_id_for
 from voz.application.job_status import TranscriptLookup, job_has_transcript
 from voz.application.ports.diarization import DiarizationOptions
@@ -29,6 +32,7 @@ from voz.application.ports.transcription_queue import (
     JobCanceller,
     TranscriptionQueueRepository,
 )
+from voz.application.quality_profiles import get_profile
 from voz.domain.entities.media_asset import MediaAsset
 from voz.domain.entities.transcription_job import (
     TranscriptionJob,
@@ -245,7 +249,15 @@ class CreateTranscriptionQueue:
             now = create.clock()
             created = [
                 create.new_job(
-                    per_project[asset.project_id],
+                    replace(
+                        per_project[asset.project_id],
+                        quality_profile=get_profile(
+                            default_profile_for_duration(asset.duration_ms)
+                        ),
+                    )
+                    if profile is None
+                    and per_project[asset.project_id].quality_profile is not None
+                    else per_project[asset.project_id],
                     project_id=asset.project_id,
                     media_asset_id=asset.id,
                     language=language,
