@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,21 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers Japanese (beta) with ja-JP plural rules and detection', () => {
+    expect(isLang('ja')).toBe(true)
+    expect(localeOf('ja')).toBe('ja-JP')
+    expect(LOCALES.find((entry) => entry.code === 'ja')).toMatchObject({
+      nativeName: '日本語',
+      beta: true,
+    })
+    expect(translateIn('ja', 'app.title')).toBe('V · ローカル音声 AI')
+    expect(pluralKey('seg.count', 0, 'ja')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'ja')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 5, 'ja')).toBe('seg.count_other')
+    window.localStorage.clear()
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('ja-JP')
+    expect(detectLang()).toBe('ja')
   })
 })

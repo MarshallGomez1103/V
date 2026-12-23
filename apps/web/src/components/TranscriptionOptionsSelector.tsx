@@ -16,7 +16,7 @@ import {
   type TranscriptionOption,
 } from '../api/transcriptionOptions'
 import { getEstimate, type CloudEstimate } from '../api/providers'
-import { localeOf, useI18n, type Translate } from '../i18n/i18n'
+import { localeOf, useI18n, type Lang, type Translate } from '../i18n/i18n'
 import type { MessageKey } from '../i18n/messages'
 import { compareModelIds } from '../lib/modelOrder'
 import { CloudBadge } from './CloudBadge'
@@ -98,7 +98,7 @@ function sortOptions(options: CloudAwareOption[]): CloudAwareOption[] {
   )
 }
 
-function formatEstimate(estimate: CloudEstimate, t: Translate, lang: 'es' | 'en'): string {
+function formatEstimate(estimate: CloudEstimate, t: Translate, lang: Lang): string {
   const locale = localeOf(lang)
   return t('opt.estimate', {
     minutes: estimate.minutes.toLocaleString(locale),
