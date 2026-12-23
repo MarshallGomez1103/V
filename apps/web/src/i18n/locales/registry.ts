@@ -1,3 +1,4 @@
+import { deCatalog } from './de'
 import { enCatalog } from './en'
 import { esCatalog } from './es'
 import type { LocaleDefinition } from './types'
@@ -6,6 +7,7 @@ import type { LocaleDefinition } from './types'
 export const LOCALES = [
   { code: 'es', nativeName: 'Español', bcp47: 'es-CO', catalog: esCatalog },
   { code: 'en', nativeName: 'English', bcp47: 'en-US', catalog: enCatalog },
+  { code: 'de', nativeName: 'Deutsch', bcp47: 'de-DE', beta: true, catalog: deCatalog },
 ] as const satisfies readonly LocaleDefinition[]
 
 export type Lang = (typeof LOCALES)[number]['code']

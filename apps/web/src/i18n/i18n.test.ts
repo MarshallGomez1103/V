@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,21 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers German (beta) with de-DE plural rules and detection', () => {
+    expect(isLang('de')).toBe(true)
+    expect(localeOf('de')).toBe('de-DE')
+    expect(LOCALES.find((entry) => entry.code === 'de')).toMatchObject({
+      nativeName: 'Deutsch',
+      beta: true,
+    })
+    expect(translateIn('de', 'app.title')).toBe('V · Lokale Sprach-KI')
+    expect(pluralKey('seg.count', 1, 'de')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 0, 'de')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 2, 'de')).toBe('seg.count_other')
+    window.localStorage.clear()
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('de-DE')
+    expect(detectLang()).toBe('de')
   })
 })
