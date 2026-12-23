@@ -50,6 +50,7 @@ export const shell = {
   'lang.label': ['Idioma', 'Language'],
   'lang.es': ['Español', 'Español'],
   'lang.en': ['English', 'English'],
+  'lang.beta': ['Beta', 'Beta'],
 
   // Apariencia
   'settings.label': ['Ajustes', 'Settings'],

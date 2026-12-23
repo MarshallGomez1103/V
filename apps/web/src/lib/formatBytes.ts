@@ -1,8 +1,8 @@
-import { getLang } from '../i18n/i18n'
+import { getLang, localeOf } from '../i18n/i18n'
 
 const UNITS = ['B', 'kB', 'MB', 'GB', 'TB'] as const
 
-/** Tamaño legible en unidades decimales: 1,6 GB en español, 1.6 GB en inglés. */
+/** Human-readable decimal size formatted with Intl.NumberFormat for the active locale. */
 export function formatBytes(bytes: number): string {
   let value = Math.max(0, bytes)
   let unit = 0
@@ -10,9 +10,10 @@ export function formatBytes(bytes: number): string {
     value /= 1000
     unit += 1
   }
-  // MB o menos: sin decimales; GB o más: un decimal (sin ",0").
   const decimals = unit >= 3 && value < 100 ? 1 : 0
-  const separator = getLang() === 'es' ? ',' : '.'
-  const text = value.toFixed(decimals).replace('.', separator).replace(/[.,]0$/, '')
+  const text = new Intl.NumberFormat(localeOf(getLang()), {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimals,
+  }).format(value)
   return text + '\u00a0' + UNITS[unit]
 }

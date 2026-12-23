@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
-import { HeaderGlobalAction, Popover, PopoverContent } from '@carbon/react'
+import { HeaderGlobalAction, Popover, PopoverContent, Tag } from '@carbon/react'
 import { Checkmark, Language, Settings } from '@carbon/icons-react'
 
-import { LANGS, useI18n, type Lang } from '../i18n/i18n'
+import { LOCALES, useI18n } from '../i18n/i18n'
 import type { MessageKey } from '../i18n/messages'
 import {
   ACCENT_SWATCH,
@@ -61,19 +61,29 @@ export function LanguageMenu() {
     <HeaderMenu label={t('lang.label')} icon={<Language size={20} />}>
       {() => (
       <ul className="voz-menu" aria-label={t('lang.label')}>
-        {LANGS.map((code: Lang) => (
-          <li key={code}>
+        {LOCALES.map((entry) => (
+          <li key={entry.code}>
             <button
               type="button"
               className="voz-menu__item"
-              aria-pressed={code === lang}
-              lang={code}
+              aria-pressed={entry.code === lang}
+              lang={entry.code}
               onClick={() => {
-                setLang(code)
+                setLang(entry.code)
               }}
             >
-              <span>{t(code === 'es' ? 'lang.es' : 'lang.en')}</span>
-              {code === lang ? <Checkmark size={16} aria-hidden="true" /> : null}
+              <span>
+                {entry.nativeName}
+                {'beta' in entry && entry.beta ? (
+                  <>
+                    {' '}
+                    <Tag size="sm" type="cool-gray">
+                      {t('lang.beta')}
+                    </Tag>
+                  </>
+                ) : null}
+              </span>
+              {entry.code === lang ? <Checkmark size={16} aria-hidden="true" /> : null}
             </button>
           </li>
         ))}
