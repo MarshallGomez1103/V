@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -84,6 +85,8 @@ describe('idioma', () => {
     language.mockReturnValue('en-US')
     expect(detectLang()).toBe('en')
     language.mockReturnValue('pt-BR')
+    expect(detectLang()).toBe('pt')
+    language.mockReturnValue('sv-SE')
     expect(detectLang()).toBe('en')
   })
 
@@ -166,5 +169,14 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers Portuguese (beta) with pt-BR plurals and translated titles', () => {
+    expect(isLang('pt')).toBe(true)
+    expect(localeOf('pt')).toBe('pt-BR')
+    expect(translateIn('pt', 'app.title')).toBe('V · IA de voz local')
+    expect(pluralKey('seg.count', 0, 'pt')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 1, 'pt')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 2, 'pt')).toBe('seg.count_other')
   })
 })
