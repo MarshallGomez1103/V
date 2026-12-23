@@ -95,11 +95,9 @@ export function sameRoute(a: Route, b: Route): boolean {
 /** Entradas de la navegación superior (el espacio de trabajo cuelga de Inicio). */
 export const NAV_ITEMS: readonly { route: Route; label: MessageKey }[] = [
   { route: HOME, label: 'nav.inicio' },
-  { route: { name: 'nueva' }, label: 'nav.transcribir' },
   { route: { name: 'vivo' }, label: 'nav.vivo' },
   { route: { name: 'speak' }, label: 'nav.voz' },
   { route: { name: 'modelos' }, label: 'nav.modelos' },
-  { route: { name: 'proveedores' }, label: 'nav.proveedores' },
 ]
 
 /** ¿Esta entrada del menú es la sección actual? */

@@ -121,7 +121,7 @@ describe('App', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Inicio', 'Transcribir', 'En vivo', 'Voz', 'Modelos', 'Proveedores cloud'])
+    ).toEqual(['Inicio', 'En vivo', 'Voz', 'Modelos'])
     expect(
       within(nav).getByRole('link', { name: 'Inicio' }).getAttribute('aria-current'),
     ).toBe('page')
@@ -151,10 +151,12 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Carpetas' })).toBeNull()
     expect(window.location.hash).toBe('#/modelos')
 
-    fireEvent.click(within(nav).getByRole('link', { name: 'Proveedores cloud' }))
+    fireEvent.click(within(screen.getByRole('banner', { name: 'V' })).getByRole('button', { name: 'Ajustes' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Proveedores cloud' }))
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Proveedores cloud' }),
     ).toBeDefined()
+    expect(window.location.hash).toBe('#/proveedores')
   })
 
   it('Voz carga sus opciones y «Ir a Modelos» lleva al gestor', async () => {
@@ -193,7 +195,8 @@ describe('App', () => {
     render(<App />)
     const nav = screen.getByRole('navigation', { name: 'Secciones de V' })
     fireEvent.click(within(nav).getByRole('link', { name: 'Modelos' }))
-    fireEvent.click(within(nav).getByRole('link', { name: 'Proveedores cloud' }))
+    fireEvent.click(within(screen.getByRole('banner', { name: 'V' })).getByRole('button', { name: 'Ajustes' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Proveedores cloud' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Proveedores cloud' })).toBeDefined()
 
     act(() => {

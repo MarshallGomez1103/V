@@ -49,14 +49,12 @@ describe('rutas por hash', () => {
     }
   })
 
-  it('la navegación incluye En vivo y Voz entre Transcribir y Modelos', () => {
+  it('la navegación incluye Inicio, En vivo, Voz y Modelos', () => {
     expect(NAV_ITEMS.map((item) => item.route.name)).toEqual([
       'home',
-      'nueva',
       'vivo',
       'speak',
       'modelos',
-      'proveedores',
     ])
     expect(routeToHash({ name: 'speak' })).toBe('#/speak')
     expect(routeToHash({ name: 'vivo' })).toBe('#/vivo')
