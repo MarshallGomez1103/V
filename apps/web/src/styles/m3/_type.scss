@@ -16,7 +16,10 @@
 }
 
 [data-design='m3'] {
-  --m3-font: 'Roboto Flex', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --m3-font:
+    'Roboto Flex', Roboto, 'Noto Sans', 'Segoe UI', system-ui, -apple-system,
+    'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    'Noto Sans CJK JP', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
 
   body,
   .voz-app,

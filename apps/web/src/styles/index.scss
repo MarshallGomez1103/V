@@ -70,6 +70,15 @@
 // appearance.ts en <html> (White, Gray 10, 90 o 100 elegido) siempre gane.
 :where(:root) {
   @include theme.theme(themes.$g100);
+  --voz-font-fallback:
+    'Noto Sans', 'Segoe UI', system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans',
+    'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans CJK JP', 'Noto Sans CJK KR',
+    'Malgun Gothic', sans-serif;
+}
+
+:root:not([data-design='m3']) body,
+:root:not([data-design='m3']) .voz-app {
+  font-family: 'IBM Plex Sans', var(--voz-font-fallback);
 }
 
 @media (prefers-color-scheme: light) {
