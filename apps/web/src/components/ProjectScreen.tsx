@@ -207,7 +207,7 @@ export function ProjectScreen({ projectId, folderId, folderName, modelsVersion =
           </Breadcrumb>
           <header className="voz-project__header">
             <div className="voz-project__header-text">
-              <h1 className="voz-page__title">{title}</h1>
+              <h1 tabIndex={-1} className="voz-page__title">{title}</h1>
               <p className="voz-page__description">
                 {recordings.phase === 'ready'
                   ? tn('project.count', items.length) + (items.length > 0 ? ' · ' + tn('organized.folder.done', done) : '')

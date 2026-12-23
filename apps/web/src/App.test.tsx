@@ -219,4 +219,46 @@ describe('App', () => {
     expect(document.documentElement.classList.contains('cds--g10')).toBe(true)
     expect(document.documentElement.classList.contains('cds--g100')).toBe(false)
   })
+
+  it('updates document.title per route and moves focus to h1 only after navigation', async () => {
+    stubFetch()
+    render(<App />)
+
+    expect(document.title).toBe('Carpetas · V')
+    expect(document.activeElement).toBe(document.body)
+
+    const nav = screen.getByRole('navigation', { name: 'Secciones de V' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Modelos' }))
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Modelos' })
+    expect(document.title).toBe('Modelos · V')
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(heading)
+    })
+  })
+
+  it('opens keyboard shortcuts help on ? and ignores ? in editable controls or with modifiers', () => {
+    stubFetch()
+    render(<App />)
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    try {
+      fireEvent.keyDown(input, { key: '?' })
+      expect(screen.queryByRole('heading', { name: 'Atajos de teclado' })).toBeNull()
+    } finally {
+      input.remove()
+    }
+
+    fireEvent.keyDown(document, { key: '?', ctrlKey: true })
+    fireEvent.keyDown(document, { key: '?', metaKey: true })
+    fireEvent.keyDown(document, { key: '?', altKey: true })
+    expect(screen.queryByRole('heading', { name: 'Atajos de teclado' })).toBeNull()
+
+    fireEvent.keyDown(document, { key: '?', shiftKey: true })
+    expect(screen.getByRole('heading', { name: 'Atajos de teclado' })).toBeDefined()
+
+    fireEvent.keyDown(document, { key: '?', shiftKey: true })
+    expect(screen.queryByRole('heading', { name: 'Atajos de teclado' })).toBeNull()
+  })
 })

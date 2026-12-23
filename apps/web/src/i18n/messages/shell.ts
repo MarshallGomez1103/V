@@ -45,6 +45,20 @@ export const shell = {
     'Opcional. Solo si eliges un proveedor para una transcripción concreta, tu audio sale de este equipo.',
     'Optional. Your audio only leaves this computer if you pick a provider for a specific transcription.',
   ],
+  'page.trabajo.title': ['Transcripción', 'Transcript'],
+  'page.proyecto.title': ['Carpeta', 'Folder'],
+
+  // Atajos de teclado
+  'shortcuts.title': ['Atajos de teclado', 'Keyboard shortcuts'],
+  'shortcuts.description': [
+    'Atajos disponibles cuando el foco no está en un campo de texto.',
+    'Shortcuts available when focus is outside a text field.',
+  ],
+  'shortcuts.help': ['Abrir esta ayuda', 'Open this help'],
+  'shortcuts.play': ['Reproducir o pausar el audio', 'Play or pause audio'],
+  'shortcuts.seekBack': ['Retroceder 5 segundos', 'Skip back 5 seconds'],
+  'shortcuts.seekForward': ['Avanzar 5 segundos', 'Skip forward 5 seconds'],
+  'shortcuts.close': ['Cerrar diálogo o menú', 'Close dialog or menu'],
 
   // Idioma
   'lang.label': ['Idioma', 'Language'],
