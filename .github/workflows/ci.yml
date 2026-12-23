@@ -104,6 +104,38 @@ jobs:
       - name: Pytest
         run: uv run pytest
 
+  asr-tiny-smoke:
+    name: ASR tiny smoke / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --locked --all-groups --extra asr-local
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .ci-tiny-model
+          key: ${{ runner.os }}-voz-tiny-smoke-d90ca5fe260221311c53c58e660288d3deb8d356
+      - name: Fetch pinned tiny model and run synthetic acceptance smoke
+        run: |
+          model_dir="$(uv run --frozen python -c 'from pathlib import Path; from voz.infrastructure.asr.catalog import faster_whisper_catalog; from voz.infrastructure.model_storage import FileSystemModelStore; entry = next(e for e in faster_whisper_catalog() if e.descriptor.model_id == "tiny"); store = FileSystemModelStore(data_root=Path(".ci-tiny-model/data"), cache_root=Path(".ci-tiny-model/cache")); store.download(entry.descriptor, entry.files); print(store.resolve_path(entry.descriptor), end="")')"
+          VOZ_TINY_SMOKE_MODEL_DIR="$model_dir" uv run --frozen pytest -q tests/integration/application/test_tiny_smoke_opt_in.py
+
   frontend:
     name: Frontend / Node 22
     runs-on: ubuntu-latest
