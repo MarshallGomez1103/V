@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,21 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers Italian (beta) with it-IT plural rules and detection', () => {
+    expect(isLang('it')).toBe(true)
+    expect(localeOf('it')).toBe('it-IT')
+    expect(LOCALES.find((entry) => entry.code === 'it')).toMatchObject({
+      nativeName: 'Italiano',
+      beta: true,
+    })
+    expect(translateIn('it', 'app.title')).toBe('V · IA vocale locale')
+    expect(pluralKey('seg.count', 1, 'it')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 0, 'it')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 2, 'it')).toBe('seg.count_other')
+    window.localStorage.clear()
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('it-IT')
+    expect(detectLang()).toBe('it')
   })
 })
