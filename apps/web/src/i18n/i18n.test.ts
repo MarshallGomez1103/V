@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,14 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers French (beta) with fr-FR plurals and translated titles', () => {
+    expect(isLang('fr')).toBe(true)
+    expect(localeOf('fr')).toBe('fr-FR')
+    expect(translateIn('fr', 'app.title')).toBe('V · IA vocale locale')
+    expect(pluralKey('seg.count', 0, 'fr')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 1, 'fr')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 2, 'fr')).toBe('seg.count_other')
   })
 })
