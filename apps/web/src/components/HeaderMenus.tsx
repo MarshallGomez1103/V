@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { HeaderGlobalAction, Popover, PopoverContent } from '@carbon/react'
+import { HeaderGlobalAction, Popover, PopoverContent, Tooltip } from '@carbon/react'
 import { Checkmark, Language, Settings } from '@carbon/icons-react'
 
 import { LANGS, useI18n, type Lang } from '../i18n/i18n'
@@ -119,72 +119,85 @@ export function SettingsMenu() {
       <fieldset className="voz-choices">
         <legend className="voz-choices__legend">{t('appearance.design')}</legend>
         {DESIGN_SYSTEMS.map((option) => (
-          <label key={option} className="voz-choice" title={t(DESIGN_LABELS[option][1])}>
-            <input
-              type="radio"
-              name={groupId + '-design'}
-              className="voz-choice__input"
-              checked={design === option}
-              onChange={() => {
-                setDesign(option)
-              }}
-            />
-            <span
-              className={'voz-choice__swatch voz-choice__shape voz-choice__shape--' + option}
-              aria-hidden="true"
-            />
-            <span>{t(DESIGN_LABELS[option][0])}</span>
-          </label>
+          <Tooltip key={option} description={t(DESIGN_LABELS[option][1])} align="left">
+            <label className="voz-choice">
+              <input
+                type="radio"
+                name={groupId + '-design'}
+                className="voz-choice__input"
+                checked={design === option}
+                onChange={() => {
+                  setDesign(option)
+                }}
+              />
+              <span
+                className={'voz-choice__swatch voz-choice__shape voz-choice__shape--' + option}
+                aria-hidden="true"
+              />
+              <span>{t(DESIGN_LABELS[option][0])}</span>
+            </label>
+          </Tooltip>
         ))}
       </fieldset>
       <fieldset className="voz-choices voz-choices--accent">
         <legend className="voz-choices__legend">{t('appearance.theme')}</legend>
-        {THEME_PREFERENCES.map((option) => (
-          <label key={option} className="voz-choice" title={option === 'system' ? t('theme.system.hint') : undefined}>
-            <input
-              type="radio"
-              name={groupId + '-theme'}
-              className="voz-choice__input"
-              checked={theme === option}
-              onChange={() => {
-                setTheme(option)
-              }}
-            />
-            <span
-              className="voz-choice__swatch voz-choice__swatch--theme"
-              aria-hidden="true"
-              data-system={option === 'system' ? 'true' : undefined}
-              style={
-                option === 'system'
-                  ? undefined
-                  : { backgroundColor: THEME_SWATCH[option] }
-              }
-            />
-            <span>{t(THEME_LABELS[option])}</span>
-          </label>
-        ))}
+        {THEME_PREFERENCES.map((option) => {
+          const item = (
+            <label key={option} className="voz-choice">
+              <input
+                type="radio"
+                name={groupId + '-theme'}
+                className="voz-choice__input"
+                checked={theme === option}
+                onChange={() => {
+                  setTheme(option)
+                }}
+              />
+              <span
+                className="voz-choice__swatch voz-choice__swatch--theme"
+                aria-hidden="true"
+                data-system={option === 'system' ? 'true' : undefined}
+                style={
+                  option === 'system'
+                    ? undefined
+                    : { backgroundColor: THEME_SWATCH[option] }
+                }
+              />
+              <span>{t(THEME_LABELS[option])}</span>
+            </label>
+          )
+          return option === 'system' ? (
+            <Tooltip key={option} description={t('theme.system.hint')} align="left">
+              {item}
+            </Tooltip>
+          ) : (
+            item
+          )
+        })}
       </fieldset>
       <fieldset className="voz-choices voz-choices--accent">
         <legend className="voz-choices__legend">{t('appearance.accent')}</legend>
         <div className="voz-accents">
           {ACCENTS.map((option) => (
-            <label key={option} className="voz-accent" title={t(ACCENT_LABELS[option])}>
-              <input
-                type="radio"
-                name={groupId + '-accent'}
-                className="voz-choice__input"
-                checked={accent === option}
-                aria-label={t(ACCENT_LABELS[option])}
-                onChange={() => {
-                  setAccent(option)
-                }}
-              />
-              <span
-                className="voz-accent__swatch"
-                aria-hidden="true"
-                style={{ backgroundColor: ACCENT_SWATCH[option] }}
-              />
-            </label>
+            <Tooltip key={option} description={t(ACCENT_LABELS[option])} align="top">
+              <label className="voz-accent">
+                <input
+                  type="radio"
+                  name={groupId + '-accent'}
+                  className="voz-choice__input"
+                  checked={accent === option}
+                  aria-label={t(ACCENT_LABELS[option])}
+                  onChange={() => {
+                    setAccent(option)
+                  }}
+                />
+                <span
+                  className="voz-accent__swatch"
+                  aria-hidden="true"
+                  style={{ backgroundColor: ACCENT_SWATCH[option] }}
+                />
+              </label>
+            </Tooltip>
           ))}
         </div>
       </fieldset>

@@ -21,10 +21,14 @@ describe('Hint', () => {
     expect(document.body.textContent).toContain('omite silencios y ruido')
   })
 
-  it('Term plano usa title (para controles que no admiten botones dentro)', () => {
-    render(<Term definition="term.vad.def" plain>VAD</Term>)
+  it('Term plano usa aria-description accesible sin title nativo', () => {
+    const { container } = render(<Term definition="term.vad.def" plain>VAD</Term>)
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByTitle(/omite silencios/i).textContent).toBe('VAD')
+    expect(container.querySelector('[title]')).toBeNull()
+    expect(container.querySelector('.voz-term')?.getAttribute('aria-description')).toMatch(
+      /omite silencios/i,
+    )
+    expect(container.textContent).toBe('VAD')
   })
 
   it('InfoTip abre una explicación larga', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, IconButton, Modal, Select, SelectItem, Tag, TextInput } from '@carbon/react'
+import { Button, IconButton, Modal, Select, SelectItem, Tag, TextInput, Tooltip } from '@carbon/react'
 import {
   ArrowDown,
   ArrowUp,
@@ -225,16 +225,17 @@ function SpeakersPanelBody({
                 className={'voz-speakers__item' + (filtering ? ' is-filtering' : '')}
               >
                 <div className="voz-speakers__line">
-                  <input
-                    type="color"
-                    className="voz-speakers__color"
-                    title={t('spk.color', { name: speaker.name })}
-                    aria-label={t('spk.color', { name: speaker.name })}
-                    value={speaker.color}
-                    onChange={(event) => {
-                      void save(speaker, { color: event.target.value })
-                    }}
-                  />
+                  <Tooltip description={t('spk.color', { name: speaker.name })} align="top">
+                    <input
+                      type="color"
+                      className="voz-speakers__color"
+                      aria-label={t('spk.color', { name: speaker.name })}
+                      value={speaker.color}
+                      onChange={(event) => {
+                        void save(speaker, { color: event.target.value })
+                      }}
+                    />
+                  </Tooltip>
                   <TextInput
                     id={'speaker-name-' + speaker.id}
                     size="md"
@@ -261,10 +262,8 @@ function SpeakersPanelBody({
                   </Tag>
                 </div>
                 {totalTalk > 0 ? (
-                  <div
-                    className="voz-speakers__talk"
-                    title={t('spk.talk', { name: speaker.name })}
-                  >
+                  <Tooltip description={t('spk.talk', { name: speaker.name })} align="top">
+                    <div className="voz-speakers__talk">
                     <span
                       className="voz-speakers__bar"
                       role="img"
@@ -278,7 +277,8 @@ function SpeakersPanelBody({
                     <span className="voz-speakers__time">
                       {t('spk.talk.value', { time: formatDuration(talk), percent: share })}
                     </span>
-                  </div>
+                    </div>
+                  </Tooltip>
                 ) : null}
                 {onFilter ? (
                   <div className="voz-speakers__tools">

@@ -1,4 +1,4 @@
-import { Button, ProgressBar } from '@carbon/react'
+import { Button, ProgressBar, Tooltip } from '@carbon/react'
 import { Download, StopFilledAlt } from '@carbon/icons-react'
 
 import {
@@ -57,15 +57,16 @@ export function SpeakResult({ job, reused, voiceName, locality, streamError, onC
   const audio = job.audio
 
   const actions = cancellable ? (
-    <Button
-      kind="danger--tertiary"
-      size="sm"
-      renderIcon={StopFilledAlt}
-      onClick={onCancel}
-      title={t('speak.cancel.why')}
-    >
-      {t('speak.cancel')}
-    </Button>
+    <Tooltip description={t('speak.cancel.why')} align="bottom-end">
+      <Button
+        kind="danger--tertiary"
+        size="sm"
+        renderIcon={StopFilledAlt}
+        onClick={onCancel}
+      >
+        {t('speak.cancel')}
+      </Button>
+    </Tooltip>
   ) : audio ? (
     <Button
       kind="tertiary"

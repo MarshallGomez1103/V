@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Dropdown, IconButton } from '@carbon/react'
+import { Dropdown, IconButton, Tooltip } from '@carbon/react'
 import {
   Forward_5,
   Pause,
@@ -329,7 +329,8 @@ export function AudioPlayer({
             }
           }}
         />
-        <div className="voz-player__volume" title={t('audio.vol.tip')}>
+        <Tooltip description={t('audio.vol.tip')} align="top">
+          <div className="voz-player__volume">
           <IconButton
             kind="ghost"
             size="md"
@@ -364,30 +365,32 @@ export function AudioPlayer({
           <output className="voz-player__percent" aria-hidden="true">
             {String(muted ? 0 : percent) + ' %'}
           </output>
-        </div>
-        <Dropdown
-          id={'rate-' + playerId}
-          className="voz-player__rate"
-          size="md"
-          label={t('audio.rate.label')}
-          titleText={t('audio.rate.label')}
-          hideLabel
-          title={t('audio.rate.hint')}
-          items={[...RATES]}
-          selectedItem={rate}
-          itemToString={(item) =>
-            item === null || item === undefined
-              ? ''
-              : item === 1
-                ? t('audio.rate.normal', { rate: item })
-                : t('audio.rate.option', { rate: item })
-          }
-          onChange={({ selectedItem }) => {
-            if (selectedItem !== null && selectedItem !== undefined) {
-              changeRate(selectedItem)
+          </div>
+        </Tooltip>
+        <Tooltip description={t('audio.rate.hint')} align="top">
+          <Dropdown
+            id={'rate-' + playerId}
+            className="voz-player__rate"
+            size="md"
+            label={t('audio.rate.label')}
+            titleText={t('audio.rate.label')}
+            hideLabel
+            items={[...RATES]}
+            selectedItem={rate}
+            itemToString={(item) =>
+              item === null || item === undefined
+                ? ''
+                : item === 1
+                  ? t('audio.rate.normal', { rate: item })
+                  : t('audio.rate.option', { rate: item })
             }
-          }}
-        />
+            onChange={({ selectedItem }) => {
+              if (selectedItem !== null && selectedItem !== undefined) {
+                changeRate(selectedItem)
+              }
+            }}
+          />
+        </Tooltip>
       </div>
       {percent > 100 && !muted ? (
         <p className="voz-player__warn" role="status">

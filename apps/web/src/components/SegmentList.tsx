@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { Button, DismissibleTag, IconButton, Search } from '@carbon/react'
+import { Button, DismissibleTag, IconButton, Search, Tooltip } from '@carbon/react'
 import { ArrowDown, ArrowUp, PlayFilledAlt, WarningAltFilled } from '@carbon/icons-react'
 
 import { getSegments, type TranscriptSegment } from '../api/jobs'
@@ -226,16 +226,17 @@ const SegmentRow = memo(function SegmentRow({
         )}
       </div>
       {flagged ? (
-        <span
-          className="segment-flag"
-          role="img"
-          aria-label={t('seg.flagged', {
-            flags: flags.map((flag) => flagLabel(flag, t)).join(', '),
-          })}
-          title={flags.map((flag) => flagLabel(flag, t)).join(', ')}
-        >
-          <WarningAltFilled size={16} aria-hidden="true" />
-        </span>
+        <Tooltip description={flags.map((flag) => flagLabel(flag, t)).join(', ')} align="top">
+          <span
+            className="segment-flag"
+            role="img"
+            aria-label={t('seg.flagged', {
+              flags: flags.map((flag) => flagLabel(flag, t)).join(', '),
+            })}
+          >
+            <WarningAltFilled size={16} aria-hidden="true" />
+          </span>
+        </Tooltip>
       ) : null}
       {renderText ? (
         <div className="segment-text">{renderText(segment, query)}</div>
