@@ -1363,7 +1363,27 @@ it('exports the finished transcripts of the ticked recordings as one zip', async
   fireEvent.click(screen.getByRole('button', { name: 'Exportar 2 transcripciones' }))
   expect(await screen.findByText('Todas salen con el mismo formato y las mismas opciones, cada una en su archivo, dentro de un solo ZIP.')).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
-  expect(clicked).toEqual(['/api/transcripts/export.zip?ids=t-a&ids=t-b&format=txt'])
+  expect(clicked).toEqual(['/api/transcripts/export.zip?ids=t-a&ids=t-b&format=txt&lang=es'])
+})
+
+it('includes the active folder name when exporting multiple transcripts inside a folder', async () => {
+  const inFolder = (media: string, transcript: string): OrganizedRecording => ({
+    ...recordings[0]!,
+    media_asset_id: media,
+    filename: media + '.wav',
+    folder_id: 'f1',
+    latest_job: { id: 'j-' + media, state: 'COMPLETED', transcript_id: transcript },
+  })
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.includes('/export') ? new Response('Hola', { status: 200 }) : json({ folders, recordings: [inFolder('a', 't-a'), inFolder('b', 't-b')] }))))
+  const clicked: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this.getAttribute('href') ?? '') })
+  render(<OrganizedLibrary folderId="f1" onOpenJob={vi.fn()} onOpenProject={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar a.wav' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar b.wav' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar 2 transcripciones' }))
+  expect(await screen.findByText('Todas salen con el mismo formato y las mismas opciones, cada una en su archivo, dentro de un solo ZIP.')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Descargar ZIP' }))
+  expect(clicked).toEqual(['/api/transcripts/export.zip?ids=t-a&ids=t-b&format=txt&folder=Clases&lang=es'])
 })
 
 it('offers no export when none of the ticked recordings has a transcript', async () => {

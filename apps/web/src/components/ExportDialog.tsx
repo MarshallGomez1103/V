@@ -43,12 +43,13 @@ interface Fetched {
 export interface ExportModalProps {
   /** One id downloads one document; several download one zip with all of them. */
   transcriptIds: readonly string[]
+  folderName?: string | null
   onClose: () => void
 }
 
 /** Modal de exportación; es un componente aparte para que su estado empiece de cero al abrir. */
-export function ExportModal({ transcriptIds, onClose }: ExportModalProps) {
-  const { t, tn } = useI18n()
+export function ExportModal({ transcriptIds, folderName = null, onClose }: ExportModalProps) {
+  const { lang, t, tn } = useI18n()
   const many = transcriptIds.length > 1
   const [first = ''] = transcriptIds
   const base = useId()
@@ -59,7 +60,9 @@ export function ExportModal({ transcriptIds, onClose }: ExportModalProps) {
   const optionsApply = supportsExportOptions(format)
   // The preview always shows the first transcript; the download is the zip when there are several.
   const url = exportDocumentUrl(first, { format, timestamps, groupBySpeaker })
-  const downloadUrl = many ? exportBundleUrl(transcriptIds, { format, timestamps, groupBySpeaker }) : url
+  const downloadUrl = many
+    ? exportBundleUrl(transcriptIds, { format, timestamps, groupBySpeaker }, { folderName, lang })
+    : url
 
   useEffect(() => {
     const controller = new AbortController()

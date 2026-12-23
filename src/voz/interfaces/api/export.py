@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from voz.application.export.bundle import BUNDLE_FILENAME, export_bundle
+from voz.application.export.bundle import bundle_filename, export_bundle
 from voz.application.export.service import ExportError, ExportTranscript
 
 _MEDIA_TYPES = {
@@ -34,6 +34,13 @@ def _failure(error: ExportError) -> HTTPException:
     )
 
 
+def _content_disposition(filename: str, ascii_filename: str) -> str:
+    disposition = f'attachment; filename="{ascii_filename}"'
+    if filename != ascii_filename:
+        disposition += f"; filename*=UTF-8''{quote(filename, safe='')}"
+    return disposition
+
+
 def create_export_router(export: ExportTranscript) -> APIRouter:
     router = APIRouter(prefix="/api", tags=["export"])
 
@@ -52,14 +59,13 @@ def create_export_router(export: ExportTranscript) -> APIRouter:
             )
         except ExportError as error:
             raise _failure(error) from None
-        disposition = f'attachment; filename="{document.ascii_filename}"'
-        if document.filename != document.ascii_filename:
-            disposition += f"; filename*=UTF-8''{quote(document.filename, safe='')}"
         return Response(
             document.content.encode("utf-8"),
             headers={
                 "Content-Type": _MEDIA_TYPES[document.format_id],
-                "Content-Disposition": disposition,
+                "Content-Disposition": _content_disposition(
+                    document.filename, document.ascii_filename
+                ),
                 "X-Content-Type-Options": "nosniff",
             },
         )
@@ -69,8 +75,13 @@ def create_export_router(export: ExportTranscript) -> APIRouter:
         format: str = "txt",
         timestamps: bool = False,
         group_by_speaker: bool = False,
+        folder: str | None = None,
+        lang: str | None = None,
     ) -> Response:
         try:
+            filename, ascii_filename = bundle_filename(
+                format, folder_name=folder, lang=lang
+            )
             archive = export_bundle(
                 export,
                 ids or [],
@@ -84,7 +95,7 @@ def create_export_router(export: ExportTranscript) -> APIRouter:
             archive,
             headers={
                 "Content-Type": "application/zip",
-                "Content-Disposition": f'attachment; filename="{BUNDLE_FILENAME}"',
+                "Content-Disposition": _content_disposition(filename, ascii_filename),
                 "X-Content-Type-Options": "nosniff",
             },
         )

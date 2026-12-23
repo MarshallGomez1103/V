@@ -117,12 +117,18 @@ class ExportTranscript:
         )
 
     def _stem(self, project_id: UUID, media_asset_id: UUID) -> str:
-        project = self._projects.get(project_id)
-        if project is not None:
-            return project.name
         asset = self._media_assets.get(media_asset_id)
         # ponytail: display_name is already a basename; keep only its stem.
-        return "" if asset is None else PurePosixPath(asset.display_name).stem
+        if asset is not None:
+            raw_name = asset.display_name.strip()
+            path = PurePosixPath(raw_name)
+            # Dotfiles like ".wav" have stem == ".wav" in pathlib; treat as empty.
+            if not (raw_name.startswith(".") and path.suffix == ""):
+                stem = path.stem.strip()
+                if stem:
+                    return stem
+        project = self._projects.get(project_id)
+        return "" if project is None else project.name
 
 
 __all__ = ["EXPORT_FORMATS", "ExportError", "ExportTranscript", "ExportedDocument"]

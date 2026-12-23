@@ -44,14 +44,30 @@ export function exportDocumentUrl(transcriptId: string, options: ExportOptions):
 /** The backend refuses more transcripts than this in one zip. */
 export const MAX_BUNDLE_TRANSCRIPTS = 200
 
+export interface BundleExtra {
+  folderName?: string | null
+  lang?: string
+}
+
 /** Download URL of a zip with every transcript, rendered with the same options. */
-export function exportBundleUrl(transcriptIds: readonly string[], options: ExportOptions): string {
+export function exportBundleUrl(
+  transcriptIds: readonly string[],
+  options: ExportOptions,
+  extra?: BundleExtra,
+): string {
   const params = new URLSearchParams()
   for (const id of transcriptIds) {
     params.append('ids', id)
   }
   for (const [key, value] of exportParams(options)) {
     params.set(key, value)
+  }
+  const folder = extra?.folderName?.trim()
+  if (folder) {
+    params.set('folder', folder)
+  }
+  if (extra?.lang) {
+    params.set('lang', extra.lang)
   }
   return '/api/transcripts/export.zip?' + params.toString()
 }
