@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,21 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers Korean (beta) with ko-KR plural rules and detection', () => {
+    expect(isLang('ko')).toBe(true)
+    expect(localeOf('ko')).toBe('ko-KR')
+    expect(LOCALES.find((entry) => entry.code === 'ko')).toMatchObject({
+      nativeName: '한국어',
+      beta: true,
+    })
+    expect(translateIn('ko', 'app.title')).toBe('V · 로컬 음성 AI')
+    expect(pluralKey('seg.count', 0, 'ko')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'ko')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 5, 'ko')).toBe('seg.count_other')
+    window.localStorage.clear()
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('ko-KR')
+    expect(detectLang()).toBe('ko')
   })
 })
