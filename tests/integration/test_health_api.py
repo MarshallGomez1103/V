@@ -88,6 +88,7 @@ def test_health_endpoint_reports_readiness_without_sensitive_paths(
         "medium",
         "large-v3",
         "turbo",
+        "parakeet-tdt-0.6b-v3-int8",
     }
     assert all(item["can_start"] is False for item in local)
     # Cloud options are listed but never recommended (ADR-0006).

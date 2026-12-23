@@ -25,7 +25,11 @@ from voz.domain.entities.processing_profile import (
 
 PROVIDER_ID = "sherpa-onnx-asr"
 SHERPA_ONNX_CAPABILITIES = frozenset(
-    {ModelCapability.TRANSCRIPTION, ModelCapability.CPU}
+    {
+        ModelCapability.TRANSCRIPTION,
+        ModelCapability.CPU,
+        ModelCapability.WORD_TIMESTAMPS,
+    }
 )
 SHERPA_ONNX_PROFILE = ProcessingProfile(
     ProcessingProfileName.FAST, DevicePreference.CPU_ONLY, (), ComputePrecision.NATIVE

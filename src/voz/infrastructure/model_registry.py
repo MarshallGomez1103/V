@@ -24,6 +24,13 @@ from voz.infrastructure.asr.catalog import (
     WHISPER_PUBLISHED_QUALITY,
     faster_whisper_catalog,
 )
+from voz.infrastructure.asr.sherpa_onnx_catalog import (
+    PARAKEET_DESCRIPTOR,
+    PARAKEET_FILES,
+    PARAKEET_LANGUAGES,
+    SherpaAsrModelStore,
+)
+from voz.infrastructure.asr.sherpa_onnx_options import PROVIDER_ID as SHERPA_ASR_ID
 from voz.infrastructure.asr.whisper_cpp_catalog import whisper_cpp_catalog
 from voz.infrastructure.diarization.models import (
     EMBEDDING_MODEL,
@@ -71,7 +78,13 @@ ENGINE_CAPABILITIES: Mapping[str, frozenset[ModelCapability]] = {
             _GPU,
         }
     ),
-    "sherpa-onnx-asr": frozenset({ModelCapability.TRANSCRIPTION, _CPU}),
+    "sherpa-onnx-asr": frozenset(
+        {
+            ModelCapability.TRANSCRIPTION,
+            ModelCapability.WORD_TIMESTAMPS,
+            _CPU,
+        }
+    ),
     "diarization": frozenset({ModelCapability.DIARIZATION, _CPU}),
     TTS_PROVIDER_ID: frozenset({ModelCapability.SYNTHESIS, _CPU}),
 }
@@ -127,12 +140,14 @@ class ManagedModelCatalog:
         whisper_cpp_available: Callable[[], bool],
         diarization_runtime_available: Callable[[], bool],
         tts_runtime_available: Callable[[], bool] | None = None,
+        sherpa_asr_runtime_available: Callable[[], bool] | None = None,
         tts_models: Sequence[TtsModelEntry] = TTS_CATALOG,
         custom_models: Callable[[], Sequence[ManagedModel]] | None = None,
     ) -> None:
         self._whisper_cpp_available = whisper_cpp_available
         self._diarization_runtime_available = diarization_runtime_available
         self._tts_runtime_available = tts_runtime_available
+        self._sherpa_asr_runtime_available = sherpa_asr_runtime_available
         self._tts_models = tuple(tts_models)
         self._custom_models = custom_models
 
@@ -180,6 +195,20 @@ class ManagedModelCatalog:
                 runtime_available=self._diarization_runtime_available(),
             )
         )
+        if self._sherpa_asr_runtime_available is not None:
+            models.append(
+                ManagedModel(
+                    PARAKEET_DESCRIPTOR,
+                    PARAKEET_FILES,
+                    "CC-BY-4.0 (NVIDIA Parakeet TDT 0.6B v3)",
+                    multilingual=True,
+                    kind="asr",
+                    requires=DIARIZATION_REQUIRES,
+                    runtime_available=self._sherpa_asr_runtime_available(),
+                    languages=PARAKEET_LANGUAGES,
+                    license_id="CC-BY-4.0",
+                )
+            )
         if self._tts_runtime_available is not None:
             runtime_available = self._tts_runtime_available()
             models.extend(
@@ -210,11 +239,13 @@ class RoutingModelStore:
         diarization: DiarizationModelStore,
         tts: TtsModelStore | None = None,
         custom: ModelStore | None = None,
+        sherpa_asr: SherpaAsrModelStore | None = None,
     ) -> None:
         self._files = files
         self._diarization = diarization
         self._tts = tts
         self._custom = custom
+        self._sherpa_asr = sherpa_asr
 
     def _custom_store(self, descriptor: ModelDescriptor) -> ModelStore | None:
         return self._custom if descriptor.model_id.startswith("custom-") else None
@@ -227,9 +258,17 @@ class RoutingModelStore:
     def _is_tts(descriptor: ModelDescriptor) -> bool:
         return descriptor.provider_id == TTS_PROVIDER_ID
 
+    @staticmethod
+    def _is_sherpa_asr(descriptor: ModelDescriptor) -> bool:
+        return descriptor.provider_id == SHERPA_ASR_ID
+
     def is_installed(self, descriptor: ModelDescriptor) -> bool:
         if custom := self._custom_store(descriptor):
             return custom.is_installed(descriptor)
+        if self._is_sherpa_asr(descriptor):
+            return self._sherpa_asr is not None and self._sherpa_asr.is_installed(
+                descriptor
+            )
         if self._is_diarization(descriptor):
             return self._diarization.is_installed()
         if self._is_tts(descriptor):
@@ -239,6 +278,12 @@ class RoutingModelStore:
     def disk_usage(self, descriptor: ModelDescriptor) -> int | None:
         if custom := self._custom_store(descriptor):
             return custom.disk_usage(descriptor)
+        if self._is_sherpa_asr(descriptor):
+            return (
+                None
+                if self._sherpa_asr is None
+                else self._sherpa_asr.disk_usage(descriptor)
+            )
         if self._is_tts(descriptor):
             return (
                 None if self._tts is None else self._tts.disk_usage(descriptor.model_id)
@@ -257,6 +302,12 @@ class RoutingModelStore:
     def reclaimable_usage(self, descriptor: ModelDescriptor) -> int | None:
         if custom := self._custom_store(descriptor):
             return custom.reclaimable_usage(descriptor)
+        if self._is_sherpa_asr(descriptor):
+            return (
+                None
+                if self._sherpa_asr is None
+                else self._sherpa_asr.reclaimable_usage(descriptor)
+            )
         if self._is_diarization(descriptor) or self._is_tts(descriptor):
             return self.disk_usage(descriptor)  # downloaded files are never shared
         return self._files.reclaimable_usage(descriptor)
@@ -264,6 +315,10 @@ class RoutingModelStore:
     def remove(self, descriptor: ModelDescriptor) -> int:
         if custom := self._custom_store(descriptor):
             return custom.remove(descriptor)
+        if self._is_sherpa_asr(descriptor):
+            return (
+                0 if self._sherpa_asr is None else self._sherpa_asr.remove(descriptor)
+            )
         if self._is_diarization(descriptor):
             return self._diarization.remove()
         if self._is_tts(descriptor):
@@ -278,6 +333,13 @@ class RoutingModelStore:
         progress: ProgressCallback | None = None,
         cancelled: CancelCheck | None = None,
     ) -> object:
+        if self._is_sherpa_asr(descriptor):
+            if self._sherpa_asr is None:
+                raise ModelInstallationError(
+                    ModelInstallationFailureCode.NOT_INSTALLED,
+                    "Sherpa ONNX ASR models are not available.",
+                )
+            return self._sherpa_asr.install(progress=progress, cancelled=cancelled)
         if self._is_diarization(descriptor):
             return self._diarization.install(progress=progress, cancelled=cancelled)
         if self._is_tts(descriptor):

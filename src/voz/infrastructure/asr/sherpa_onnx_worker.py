@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import math
 import os
 import sys
 import wave
@@ -119,6 +120,66 @@ def load_recognizer(
     raise ValueError("Unsupported ASR family or language hint")
 
 
+def tokens_to_words(
+    tokens: Sequence[object],
+    timestamps: Sequence[object],
+    *,
+    window_start_ms: int,
+    window_end_ms: int,
+) -> list[dict[str, object]]:
+    """Group SentencePiece tokens and relative timestamps into bounded word spans."""
+    if not tokens or len(tokens) != len(timestamps) or window_start_ms >= window_end_ms:
+        return []
+    grouped: list[tuple[str, float]] = []
+    current_text = ""
+    current_start = 0.0
+    for raw_token, raw_time in zip(tokens, timestamps, strict=True):
+        if not isinstance(raw_token, str) or isinstance(raw_time, bool):
+            continue
+        if not isinstance(raw_time, (int, float)) or not math.isfinite(raw_time):
+            continue
+        starts_word = raw_token.startswith(("▁", " "))
+        piece = raw_token.replace("▁", " ").strip()
+        if not piece:
+            continue
+        if starts_word or not current_text:
+            if current_text:
+                grouped.append((current_text, current_start))
+            current_text = piece
+            current_start = float(raw_time)
+        else:
+            current_text += piece
+    if current_text:
+        grouped.append((current_text, current_start))
+
+    words: list[dict[str, object]] = []
+    cursor = window_start_ms
+    for index, (word_text, rel_start_s) in enumerate(grouped):
+        if cursor >= window_end_ms:
+            break
+        start_ms = max(cursor, window_start_ms + round(rel_start_s * 1_000))
+        if start_ms >= window_end_ms:
+            start_ms = window_end_ms - 1
+            if start_ms < cursor:
+                break
+        if index + 1 < len(grouped):
+            next_start_ms = window_start_ms + round(grouped[index + 1][1] * 1_000)
+            end_ms = min(window_end_ms, max(start_ms + 1, next_start_ms))
+        else:
+            end_ms = window_end_ms
+        if start_ms < end_ms <= window_end_ms:
+            words.append(
+                {
+                    "start_ms": start_ms,
+                    "end_ms": end_ms,
+                    "text": word_text,
+                    "probability": None,
+                }
+            )
+            cursor = end_ms
+    return words
+
+
 def decode_audio(
     audio: Path,
     recognizer: Recognizer,
@@ -168,14 +229,31 @@ def decode_audio(
                     conflicted = True
                 language = observed
             if text:
-                emit(
-                    {
-                        "type": "segment",
-                        "start_ms": position // 16,
-                        "end_ms": (position + count + 15) // 16,
-                        "text": text,
-                    }
-                )
+                seg_start_ms = position // 16
+                seg_end_ms = (position + count + 15) // 16
+                payload: dict[str, object] = {
+                    "type": "segment",
+                    "start_ms": seg_start_ms,
+                    "end_ms": seg_end_ms,
+                    "text": text,
+                }
+                raw_tokens = getattr(stream.result, "tokens", None)
+                raw_timestamps = getattr(stream.result, "timestamps", None)
+                if (
+                    isinstance(raw_tokens, Sequence)
+                    and not isinstance(raw_tokens, (str, bytes))
+                    and isinstance(raw_timestamps, Sequence)
+                    and not isinstance(raw_timestamps, (str, bytes))
+                ):
+                    words = tokens_to_words(
+                        cast(Sequence[object], raw_tokens),
+                        cast(Sequence[object], raw_timestamps),
+                        window_start_ms=seg_start_ms,
+                        window_end_ms=seg_end_ms,
+                    )
+                    if words:
+                        payload["words"] = words
+                emit(payload)
             position += count
             emit({"type": "progress", "position_ms": (position + 15) // 16})
     emit({"type": "end", "language": None if conflicted else language})

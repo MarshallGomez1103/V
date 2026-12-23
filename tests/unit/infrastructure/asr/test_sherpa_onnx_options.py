@@ -29,7 +29,13 @@ def test_probe_requires_no_model_and_selects_native_cpu_only() -> None:
         and execution.precision is ComputePrecision.NATIVE
     )
     assert (
-        frozenset({ModelCapability.TRANSCRIPTION, ModelCapability.CPU})
+        frozenset(
+            {
+                ModelCapability.TRANSCRIPTION,
+                ModelCapability.CPU,
+                ModelCapability.WORD_TIMESTAMPS,
+            }
+        )
         == SHERPA_ONNX_CAPABILITIES
     )
     assert (

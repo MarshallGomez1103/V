@@ -104,9 +104,14 @@ def test_imported_whisper_runs_existing_jobs_and_compatible_api(
             item
             for item in client.get("/api/transcription-options").json()["options"]
             if item["provider_id"] == "sherpa-onnx-asr"
+            and item["display_name"] == "Synthetic Whisper ONNX"
         )
         assert option["can_start"] and option["execution"]["precision"] == "native"
-        assert set(option["capabilities"]) == {"transcription", "cpu"}
+        assert set(option["capabilities"]) == {
+            "transcription",
+            "cpu",
+            "word_timestamps",
+        }
         result = client.post(
             "/v1/audio/transcriptions",
             data={"model": task["key"], "language": "es"},

@@ -448,6 +448,10 @@ def test_nemo_browser_import_is_listed_with_cpu_native_execution_after_restart(
         assert option["can_start"]
         assert option["execution"]["device"] == "cpu"
         assert option["execution"]["precision"] == "native"
-        assert set(option["capabilities"]) == {"transcription", "cpu"}
+        assert set(option["capabilities"]) == {
+            "transcription",
+            "cpu",
+            "word_timestamps",
+        }
         assert str(tmp_path) not in json.dumps(option)
     assert validator.calls == ["sherpa-onnx-asr"]
