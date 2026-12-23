@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,21 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers Simplified Chinese (beta) with zh-CN plural rules and detection', () => {
+    expect(isLang('zh')).toBe(true)
+    expect(localeOf('zh')).toBe('zh-CN')
+    expect(LOCALES.find((entry) => entry.code === 'zh')).toMatchObject({
+      nativeName: '中文',
+      beta: true,
+    })
+    expect(translateIn('zh', 'app.title')).toBe('V · 本地语音 AI')
+    expect(pluralKey('seg.count', 0, 'zh')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'zh')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 5, 'zh')).toBe('seg.count_other')
+    window.localStorage.clear()
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN')
+    expect(detectLang()).toBe('zh')
   })
 })
