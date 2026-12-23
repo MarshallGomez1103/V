@@ -28,6 +28,7 @@ from voz.application.chunked_transcription import (
     merge_transcription_language,
 )
 from voz.application.compute_slot import ComputeKind, ComputeSlot, SlotWaitCancelled
+from voz.application.ports.chunk_planner import ChunkPlannerPort
 from voz.application.ports.diarization import (
     DiarizationError,
     DiarizationFailureCode,
@@ -245,6 +246,7 @@ class JobRunner:
     """Providers that send audio off this machine; ``recover`` never resumes them."""
     chunk_duration_ms: int = DEFAULT_CHUNK_DURATION_MS
     overlap_ms: int = DEFAULT_OVERLAP_MS
+    chunk_planner: ChunkPlannerPort | None = None
     compute_slot: ComputeSlot = field(default_factory=ComputeSlot)
     """Shared with synthesis (V3-03); the default is a private slot."""
     _queue: queue.Queue[UUID | None] = field(
@@ -498,6 +500,11 @@ class JobRunner:
                         ),
                         jobs=_LockedJobs(self.jobs, self._lock, self._cancel),
                         clock=self.clock,
+                        chunk_planner=(
+                            None
+                            if selection.model.provider_id in self.cloud_provider_ids
+                            else self.chunk_planner
+                        ),
                     ).execute(
                         job=job,
                         duration_ms=media_asset.duration_ms,

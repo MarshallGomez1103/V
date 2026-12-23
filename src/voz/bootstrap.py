@@ -115,6 +115,7 @@ from voz.infrastructure.asr.sherpa_onnx_options import (
 from voz.infrastructure.asr.sherpa_onnx_options import (
     runtime_available as sherpa_asr_available,
 )
+from voz.infrastructure.asr.silero_vad_chunk_planner import SileroVadChunkPlanner
 from voz.infrastructure.asr.whisper_cpp import WhisperCppProvider
 from voz.infrastructure.asr.whisper_cpp_options import (
     WhisperCppRuntimeProbe,
@@ -623,6 +624,7 @@ def create_app(
         transcripts=transcripts,
         segments=segments,
         checkpoints=SqliteTranscriptionCheckpointStore(resolved_engine),
+        chunk_planner=SileroVadChunkPlanner(),
         provider_for=provider_for,
         diarization_provider_for=diarization_provider_for,
         assign_speakers=AssignSpeakers(

@@ -14,7 +14,12 @@ from voz.application.chunked_transcription import (
     globalize_chunk_result,
     merge_transcription_language,
     owned_chunk_segments,
-    plan_audio_chunks,
+)
+from voz.application.ports.chunk_planner import (
+    FIXED_CHUNK_PLAN_VERSION,
+    ChunkPlan,
+    ChunkPlannerPort,
+    FixedChunkPlanner,
 )
 from voz.application.ports.inference_audio import InferenceAudioSource
 from voz.application.ports.repositories import TranscriptionJobRepository
@@ -79,6 +84,7 @@ class RecoverableTranscription:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     monotonic: Callable[[], float] = time.monotonic
     min_save_interval_s: float = MIN_SAVE_INTERVAL_S
+    chunk_planner: ChunkPlannerPort | None = None
 
     def execute(
         self,
@@ -111,14 +117,16 @@ class RecoverableTranscription:
         """
         if job.state is not TranscriptionJobState.TRANSCRIBING:
             raise ValueError("recoverable transcription requires a TRANSCRIBING job")
-        chunks = plan_audio_chunks(
-            duration_ms,
+        existing = tuple(self.checkpoints.list_for_job(job.id))
+        plan = self._resolve_plan(
+            existing,
+            duration_ms=duration_ms,
             clip=clip,
             chunk_duration_ms=chunk_duration_ms,
             overlap_ms=overlap_ms,
         )
-        existing = tuple(self.checkpoints.list_for_job(job.id))
-        self._validate_existing(existing, chunks, options)
+        chunks = plan.chunks
+        self._validate_existing(existing, plan, options)
         # In-chunk saves may leave the job ahead of its last checkpoint, never behind.
         if existing and job.progress < existing[-1].job_progress:
             raise ValueError("job progress does not match its latest checkpoint")
@@ -240,6 +248,7 @@ class RecoverableTranscription:
                 progress=progress,
                 job_progress=current_job.progress,
                 completed_at=current_job.updated_at,
+                plan_version=plan.version,
             )
             self.checkpoints.commit(checkpoint, current_job)
             existing = (*existing, checkpoint)
@@ -289,16 +298,66 @@ class RecoverableTranscription:
     ) -> bool:
         return cancellation is not None and cancellation.is_cancelled()
 
+    def _resolve_plan(
+        self,
+        existing: tuple[TranscriptionCheckpoint, ...],
+        *,
+        duration_ms: int,
+        clip: TranscriptionClip | None,
+        chunk_duration_ms: int,
+        overlap_ms: int,
+    ) -> ChunkPlan:
+        if existing:
+            versions = {checkpoint.plan_version for checkpoint in existing}
+            if len(versions) != 1:
+                raise ValueError("checkpoints mix incompatible plan versions")
+            existing_version = next(iter(versions))
+            if existing_version == FIXED_CHUNK_PLAN_VERSION:
+                return FixedChunkPlanner().plan(
+                    self.audio_source,
+                    duration_ms=duration_ms,
+                    clip=clip,
+                    chunk_duration_ms=chunk_duration_ms,
+                    overlap_ms=overlap_ms,
+                )
+            if self.chunk_planner is None:
+                raise ValueError(
+                    "cannot resume non-fixed checkpoint plan without a chunk planner"
+                )
+            plan = self.chunk_planner.plan(
+                self.audio_source,
+                duration_ms=duration_ms,
+                clip=clip,
+                chunk_duration_ms=chunk_duration_ms,
+                overlap_ms=overlap_ms,
+            )
+            if plan.version != existing_version:
+                raise ValueError("chunk planner version does not match checkpoints")
+            return plan
+        planner = (
+            FixedChunkPlanner() if self.chunk_planner is None else self.chunk_planner
+        )
+        return planner.plan(
+            self.audio_source,
+            duration_ms=duration_ms,
+            clip=clip,
+            chunk_duration_ms=chunk_duration_ms,
+            overlap_ms=overlap_ms,
+        )
+
     @staticmethod
     def _validate_existing(
         checkpoints: tuple[TranscriptionCheckpoint, ...],
-        chunks: tuple[AudioChunk, ...],
+        plan: ChunkPlan,
         options: TranscriptionOptions,
     ) -> None:
+        chunks = plan.chunks
         if len(checkpoints) > len(chunks):
             raise ValueError("checkpoint count exceeds the chunk plan")
         for expected_index, checkpoint in enumerate(checkpoints):
             chunk = chunks[expected_index]
+            if checkpoint.plan_version != plan.version:
+                raise ValueError("checkpoint plan version does not match the plan")
             if checkpoint.chunk_index != expected_index:
                 raise ValueError("checkpoints must form a contiguous prefix")
             if checkpoint.progress != (expected_index + 1) / len(chunks):

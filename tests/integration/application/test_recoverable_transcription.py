@@ -649,3 +649,145 @@ def test_resume_with_clip_keeps_the_clipped_plan(tmp_path: Path) -> None:
     ]
     assert len(checkpoints.list_for_job(job.id)) == 3
     second_engine.dispose()
+
+
+def test_resumes_v1_checkpoints_with_fixed_plan_even_when_v2_planner_configured(
+    tmp_path: Path,
+) -> None:
+    from voz.application.chunked_transcription import AudioChunk
+    from voz.application.ports.chunk_planner import (
+        FIXED_CHUNK_PLAN_VERSION,
+        VAD_CHUNK_PLAN_VERSION,
+        ChunkPlan,
+    )
+
+    class _NeverUsedV2Planner:
+        def plan(
+            self,
+            audio_source: object,
+            *,
+            duration_ms: int,
+            clip: TranscriptionClip | None = None,
+            chunk_duration_ms: int = 30 * 60 * 1_000,
+            overlap_ms: int = 5_000,
+        ) -> ChunkPlan:
+            del audio_source, duration_ms, clip, chunk_duration_ms, overlap_ms
+            raise AssertionError("v1 resume must not invoke the v2 planner")
+
+    database_path = (tmp_path / "resume_v1.sqlite3").absolute()
+    job, engine = _seed_job(database_path)
+    jobs = SqliteTranscriptionJobRepository(engine)
+    checkpoints = SqliteTranscriptionCheckpointStore(engine)
+    options = TranscriptionOptions(model=DESCRIPTOR, language="es")
+
+    with pytest.raises(SimulatedCrash):
+        RecoverableTranscription(
+            _Provider(),
+            _AudioSource(),
+            checkpoints,
+            jobs,
+            clock=lambda: BASE_TIME + timedelta(seconds=1),
+        ).execute(
+            job=job,
+            duration_ms=65_000,
+            options=options,
+            chunk_duration_ms=25_000,
+            overlap_ms=5_000,
+            on_progress=lambda progress: (_ for _ in ()).throw(SimulatedCrash),
+        )
+
+    assert [cp.plan_version for cp in checkpoints.list_for_job(job.id)] == [
+        FIXED_CHUNK_PLAN_VERSION
+    ]
+    resumed_job = jobs.get(job.id)
+    assert resumed_job is not None
+
+    outcome = RecoverableTranscription(
+        _Provider(),
+        _AudioSource(),
+        checkpoints,
+        jobs,
+        clock=lambda: BASE_TIME + timedelta(seconds=2),
+        chunk_planner=_NeverUsedV2Planner(),
+    ).execute(
+        job=resumed_job,
+        duration_ms=65_000,
+        options=options,
+        chunk_duration_ms=25_000,
+        overlap_ms=5_000,
+    )
+    assert outcome.completed_chunks == outcome.total_chunks == 3
+    assert [cp.plan_version for cp in checkpoints.list_for_job(job.id)] == [
+        FIXED_CHUNK_PLAN_VERSION
+    ] * 3
+
+    # Verify v2 planner persists version 2 and rejects a mismatched planner version.
+    job2, engine2 = _seed_job((tmp_path / "resume_v2.sqlite3").absolute())
+    jobs2 = SqliteTranscriptionJobRepository(engine2)
+    checkpoints2 = SqliteTranscriptionCheckpointStore(engine2)
+
+    class _TwoChunkV2Planner:
+        def __init__(self, version: int = VAD_CHUNK_PLAN_VERSION) -> None:
+            self.version = version
+
+        def plan(
+            self,
+            audio_source: object,
+            *,
+            duration_ms: int,
+            clip: TranscriptionClip | None = None,
+            chunk_duration_ms: int = 30 * 60 * 1_000,
+            overlap_ms: int = 5_000,
+        ) -> ChunkPlan:
+            del audio_source, duration_ms, clip, chunk_duration_ms, overlap_ms
+            return ChunkPlan(
+                version=self.version,
+                chunks=(
+                    AudioChunk(0, 0, 30_000, 0, 30_000),
+                    AudioChunk(1, 30_000, 60_000, 30_000, 60_000),
+                ),
+            )
+
+    with pytest.raises(SimulatedCrash):
+        RecoverableTranscription(
+            _Provider(),
+            _AudioSource(),
+            checkpoints2,
+            jobs2,
+            clock=lambda: BASE_TIME + timedelta(seconds=3),
+            chunk_planner=_TwoChunkV2Planner(VAD_CHUNK_PLAN_VERSION),
+        ).execute(
+            job=job2,
+            duration_ms=60_000,
+            options=options,
+            on_progress=lambda progress: (_ for _ in ()).throw(SimulatedCrash),
+        )
+    assert [cp.plan_version for cp in checkpoints2.list_for_job(job2.id)] == [
+        VAD_CHUNK_PLAN_VERSION
+    ]
+    resumed_job2 = jobs2.get(job2.id)
+    assert resumed_job2 is not None
+    with pytest.raises(ValueError):
+        RecoverableTranscription(
+            _Provider(),
+            _AudioSource(),
+            checkpoints2,
+            jobs2,
+            clock=lambda: BASE_TIME + timedelta(seconds=4),
+            chunk_planner=_TwoChunkV2Planner(3),
+        ).execute(job=resumed_job2, duration_ms=60_000, options=options)
+
+    outcome2 = RecoverableTranscription(
+        _Provider(),
+        _AudioSource(),
+        checkpoints2,
+        jobs2,
+        clock=lambda: BASE_TIME + timedelta(seconds=4),
+        chunk_planner=_TwoChunkV2Planner(VAD_CHUNK_PLAN_VERSION),
+    ).execute(job=resumed_job2, duration_ms=60_000, options=options)
+    assert outcome2.completed_chunks == outcome2.total_chunks == 2
+    assert [cp.plan_version for cp in checkpoints2.list_for_job(job2.id)] == [
+        VAD_CHUNK_PLAN_VERSION
+    ] * 2
+    engine.dispose()
+    engine2.dispose()

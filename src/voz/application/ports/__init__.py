@@ -1,5 +1,12 @@
 """Application ports exposed without infrastructure dependencies."""
 
+from voz.application.ports.chunk_planner import (
+    FIXED_CHUNK_PLAN_VERSION,
+    VAD_CHUNK_PLAN_VERSION,
+    ChunkPlan,
+    ChunkPlannerPort,
+    FixedChunkPlanner,
+)
 from voz.application.ports.inference_audio import (
     InferenceAudioError,
     InferenceAudioFailureCode,
@@ -72,6 +79,11 @@ from voz.application.ports.transcription_checkpoint import (
 )
 
 __all__ = [
+    "FIXED_CHUNK_PLAN_VERSION",
+    "VAD_CHUNK_PLAN_VERSION",
+    "ChunkPlan",
+    "ChunkPlannerPort",
+    "FixedChunkPlanner",
     "ImportedOriginal",
     "InferenceAudioError",
     "InferenceAudioFailureCode",

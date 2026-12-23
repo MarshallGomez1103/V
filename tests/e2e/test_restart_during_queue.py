@@ -169,6 +169,7 @@ def _client(
         )
 
     def small_chunks(**wiring: Any) -> JobRunner:
+        wiring["chunk_planner"] = None
         created = functools.partial(
             JobRunner, chunk_duration_ms=BLOCK_MS, overlap_ms=OVERLAP_MS
         )(**wiring)
