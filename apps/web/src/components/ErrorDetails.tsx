@@ -1,8 +1,10 @@
-import { type ReactNode, useState } from 'react'
-import { Button } from '@carbon/react'
-import { Checkmark, ChevronDown, ChevronUp, Copy } from '@carbon/icons-react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Button, Modal } from '@carbon/react'
+import { Checkmark, ChevronDown, ChevronUp, Copy, Launch } from '@carbon/icons-react'
 
+import { getHealth } from '../api/health'
 import { translateCode, useI18n } from '../i18n/i18n'
+import { buildIssueDraft, detectOsLabel } from '../lib/githubIssue'
 import { Notice } from './Notice'
 import './ErrorDetails.scss'
 
@@ -13,11 +15,11 @@ export interface ErrorDetailsProps {
   message: string
   /** Whether technical details start expanded. */
   defaultOpen?: boolean
-  /** Optional extra action slot (e.g., report issue action). */
+  /** Optional extra action slot. */
   extraActions?: ReactNode
 }
 
-/** Accessible error block: plain alert, actionable fix, expandable code, and safe copy. */
+/** Accessible error block: plain alert, fix hint, expandable code, copy, and GitHub report preview. */
 export function ErrorDetails({
   code,
   message,
@@ -25,14 +27,43 @@ export function ErrorDetails({
   extraActions,
 }: ErrorDetailsProps) {
   const { t } = useI18n()
+  const errorKey = `${code ?? ''}\u0000${message}`
   const [open, setOpen] = useState(defaultOpen)
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [copyResult, setCopyResult] = useState<{
+    key: string
+    state: 'copied' | 'failed'
+  } | null>(null)
+  const copyState = copyResult?.key === errorKey ? copyResult.state : 'idle'
+  const [reportOpen, setReportOpen] = useState(false)
+  const [version, setVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!reportOpen || version !== null) {
+      return
+    }
+    const controller = new AbortController()
+    getHealth(controller.signal)
+      .then((health) => {
+        setVersion(health.version ?? 'unknown')
+      })
+      .catch(() => {
+        setVersion('unknown')
+      })
+    return () => {
+      controller.abort()
+    }
+  }, [reportOpen, version])
 
   const displayCode = code === null || code.trim() === '' ? t('err.details.unknown') : code
   const hint =
     code === null || code.trim() === ''
       ? t('job.fix.generic')
       : translateCode('job.fix.', code, 'job.fix.generic')
+  const issueDraft = buildIssueDraft({
+    code,
+    version,
+    os: detectOsLabel(),
+  })
 
   const copyDetails = () => {
     const payload = [
@@ -42,16 +73,16 @@ export function ErrorDetails({
     ].join('\n')
     const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
     if (!clipboard?.writeText) {
-      setCopyState('failed')
+      setCopyResult({ key: errorKey, state: 'failed' })
       return
     }
     void clipboard
       .writeText(payload)
       .then(() => {
-        setCopyState('copied')
+        setCopyResult({ key: errorKey, state: 'copied' })
       })
       .catch(() => {
-        setCopyState('failed')
+        setCopyResult({ key: errorKey, state: 'failed' })
       })
   }
 
@@ -90,6 +121,16 @@ export function ErrorDetails({
           >
             {t('err.details.copy')}
           </Button>
+          <Button
+            kind="ghost"
+            size="sm"
+            renderIcon={Launch}
+            onClick={() => {
+              setReportOpen(true)
+            }}
+          >
+            {t('err.details.report')}
+          </Button>
           {extraActions}
           {copyState === 'idle' ? null : (
             <p className="voz-error-details__status" role="status">
@@ -98,6 +139,37 @@ export function ErrorDetails({
           )}
         </div>
       </div>
+      {reportOpen ? (
+        <Modal
+          open
+          size="sm"
+          closeButtonLabel={t('common.close')}
+          modalHeading={t('err.details.reportTitle')}
+          primaryButtonText={t('err.details.reportConfirm')}
+          secondaryButtonText={t('common.cancel')}
+          onRequestClose={() => {
+            setReportOpen(false)
+          }}
+          onSecondarySubmit={() => {
+            setReportOpen(false)
+          }}
+          onRequestSubmit={() => {
+            window.open(issueDraft.url, '_blank', 'noopener,noreferrer')
+            setReportOpen(false)
+          }}
+        >
+          <p className="voz-field-note">{t('err.details.reportNote')}</p>
+          <p className="voz-error-details__hint">
+            <strong>{t('err.details.reportFieldTitle')}:</strong> {issueDraft.title}
+          </p>
+          <pre
+            className="voz-error-details__preview"
+            aria-label={t('err.details.reportFieldBody')}
+          >
+            {issueDraft.body}
+          </pre>
+        </Modal>
+      ) : null}
     </div>
   )
 }

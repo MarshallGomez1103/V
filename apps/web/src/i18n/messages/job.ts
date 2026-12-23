@@ -201,6 +201,18 @@ export const job = {
     'No se pudieron copiar los detalles.',
     'Could not copy the details.',
   ],
+  'err.details.report': ['Reportar en GitHub', 'Report on GitHub'],
+  'err.details.reportTitle': [
+    'Vista previa del reporte en GitHub',
+    'GitHub issue preview',
+  ],
+  'err.details.reportNote': [
+    'Solo se envían la versión de V, el sistema operativo y el código del error. Nunca se incluyen rutas personales, audios ni transcripciones.',
+    'Only the V version, operating system, and error code are included. Personal paths, audio, and transcripts are never included.',
+  ],
+  'err.details.reportConfirm': ['Abrir en GitHub', 'Open on GitHub'],
+  'err.details.reportFieldTitle': ['Título', 'Title'],
+  'err.details.reportFieldBody': ['Contenido', 'Body'],
   'err.details.unknown': ['unknown', 'unknown'],
   'job.fix.generic': [
     'Vuelve a intentarlo. Si el problema sigue, copia los detalles técnicos para revisarlos.',

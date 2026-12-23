@@ -71,4 +71,49 @@ describe('ErrorDetails', () => {
 
     expect(await screen.findByText('No se pudieron copiar los detalles.')).toBeDefined()
   })
+
+  it('previews a redacted GitHub issue payload before opening a new tab', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ status: 'ok', version: '0.2.0' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    )
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+
+    render(<ErrorDetails code="model_missing" message="Secret transcript text must not leak." />)
+    fireEvent.click(screen.getByRole('button', { name: 'Reportar en GitHub' }))
+
+    expect(await screen.findByText('Vista previa del reporte en GitHub')).toBeDefined()
+    expect(openSpy).not.toHaveBeenCalled()
+    expect(await screen.findByText(/V version: 0\.2\.0/)).toBeDefined()
+    expect(screen.getByLabelText('Contenido').textContent).not.toContain('Secret transcript')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir en GitHub' }))
+    expect(openSpy).toHaveBeenCalledTimes(1)
+    const [url, target, features] = openSpy.mock.calls[0] ?? []
+    expect(String(url)).toContain('https://github.com/MarshallGomez1103/V/issues/new?')
+    expect(String(url)).toContain('model_missing')
+    expect(String(url)).not.toContain('Secret')
+    expect(target).toBe('_blank')
+    expect(features).toBe('noopener,noreferrer')
+  })
+
+  it('resets copied status when the error changes', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+
+    const { rerender } = render(<ErrorDetails code="timeout" message="Uno." />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar detalles' }))
+    expect(await screen.findByText('Detalles copiados')).toBeDefined()
+
+    rerender(<ErrorDetails code="gpu_lost" message="Dos." />)
+    expect(screen.queryByText('Detalles copiados')).toBeNull()
+  })
 })
