@@ -57,6 +57,15 @@ def cpu(ram: int | None) -> HardwareCapabilities:
         ),
         (cpu(16000), {"small": (True, "cpu_default"), "base": None, "turbo": None}),
         (cpu(4000), {"base": (True, "cpu_low_ram"), "small": None}),
+        (
+            cpu(16000),
+            {"parakeet-tdt-0.6b-v3-int8": (True, "long_audio_european")},
+        ),
+        (cpu(4000), {"parakeet-tdt-0.6b-v3-int8": None}),
+        (
+            gpu(8188),
+            {"parakeet-tdt-0.6b-v3-int8": (False, "long_audio_european")},
+        ),
     ],
 )
 def test_recommendation_follows_measured_hardware(

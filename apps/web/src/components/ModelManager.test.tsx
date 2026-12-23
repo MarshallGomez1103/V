@@ -972,4 +972,35 @@ describe('ModelManager', () => {
       expect(dialog.textContent).toMatch(/revision 0123456/)
     })
   })
+
+  it('muestra la recomendación para este equipo y el aviso de audios largos de Parakeet', async () => {
+    stubApi(
+      models([
+        model({
+          key: 'faster-whisper:turbo',
+          model_id: 'turbo',
+          display_name: 'Turbo',
+          recommended: true,
+          recommendation_reason: 'gpu_fast_default',
+        }),
+        model({
+          key: 'sherpa-onnx-asr:parakeet-tdt-0.6b-v3-int8',
+          provider_id: 'sherpa-onnx-asr',
+          model_id: 'parakeet-tdt-0.6b-v3-int8',
+          display_name: 'Parakeet TDT 0.6B v3 (Parakeet Ultra)',
+          recommended: false,
+          recommendation_reason: 'long_audio_european',
+        }),
+      ]),
+      tasks([]),
+    )
+
+    render(<ModelManager />)
+
+    expect(await screen.findByText('Recomendado para tu equipo')).toBeDefined()
+    expect(screen.getByText('Rápido y preciso en tu GPU.')).toBeDefined()
+    expect(
+      screen.getByText('Recomendado para audios largos (25 idiomas europeos)'),
+    ).toBeDefined()
+  })
 })

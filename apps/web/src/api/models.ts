@@ -55,6 +55,8 @@ export interface ModelView {
   license_id?: string | null
   ram_bytes?: number | null
   published_quality?: PublishedFigure[]
+  recommended?: boolean
+  recommendation_reason?: string | null
 }
 
 export interface DiskUsage {
@@ -228,7 +230,11 @@ function isModelView(value: unknown): value is ModelView {
     (value.ram_bytes === undefined || isNullableNumber(value.ram_bytes)) &&
     (value.published_quality === undefined ||
       (Array.isArray(value.published_quality) &&
-        value.published_quality.every(isPublishedFigure)))
+        value.published_quality.every(isPublishedFigure))) &&
+    (value.recommended === undefined ||
+      typeof value.recommended === 'boolean') &&
+    (value.recommendation_reason === undefined ||
+      isNullableString(value.recommendation_reason))
   )
 }
 

@@ -974,6 +974,9 @@ def create_app(
                     *(("sherpa-onnx-tts",) if sherpa_available() else ()),
                     *(("sherpa-onnx-asr",) if sherpa_asr_available() else ()),
                 ),
+                hardware_probe=lambda: (
+                    FasterWhisperRuntimeProbe().probe("faster-whisper").hardware
+                ),
             ),
             RemoveModel(
                 managed_catalog,

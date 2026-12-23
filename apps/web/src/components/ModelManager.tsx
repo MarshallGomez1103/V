@@ -35,7 +35,7 @@ import {
 } from '../api/models'
 import { isActiveTask, useModelTasks } from '../hooks/useModelTasks'
 import { localeOf, translate, useI18n, type Translate } from '../i18n/i18n'
-import type { MessageKey } from '../i18n/messages'
+import { MESSAGES, type MessageKey } from '../i18n/messages'
 import { formatBytes } from '../lib/formatBytes'
 import {
   applyModelFilters,
@@ -361,16 +361,39 @@ function NameCell({
       : null
   const cancelled = !model.installed && task?.state === 'cancelled'
   const missingRuntime = !model.runtime_available && model.requires !== null
+  const isRecommended =
+    model.recommended === undefined
+      ? model.key === RECOMMENDED_KEY
+      : model.recommended
+  const isLongAudio = model.recommendation_reason === 'long_audio_european'
+  const reasonKey =
+    model.recommendation_reason !== undefined &&
+    model.recommendation_reason !== null &&
+    model.recommendation_reason !== 'long_audio_european'
+      ? `mm.recommended.reason.${model.recommendation_reason}`
+      : null
   return (
     <div className="voz-model">
       <div className="voz-model__head">
         <strong className="voz-model__name">{model.display_name}</strong>
-        {model.key === RECOMMENDED_KEY ? (
+        {isRecommended ? (
           <Tag type="green" size="sm">
-            <Term definition="opt.recommended.def">{t('opt.recommended')}</Term>
+            {model.recommended === undefined ? (
+              <Term definition="opt.recommended.def">{t('opt.recommended')}</Term>
+            ) : (
+              t('mm.recommended.badge')
+            )}
+          </Tag>
+        ) : null}
+        {isLongAudio ? (
+          <Tag type="blue" size="sm">
+            {t('mm.recommended.longAudio')}
           </Tag>
         ) : null}
       </div>
+      {reasonKey !== null && Object.hasOwn(MESSAGES, reasonKey) ? (
+        <span className="voz-model__sub">{t(reasonKey as MessageKey)}</span>
+      ) : null}
       {model.requires !== null ? (
         <span className="voz-model__sub">
           {t('mm.requires', { what: requiresLabel(model.requires, t) }) +

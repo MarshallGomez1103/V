@@ -67,7 +67,9 @@ HTTP 200. One entry for every catalog model, installed or not.
           "source_url": "https://arxiv.org/abs/2212.04356",
           "note": "Upstream Whisper model, Whisper paper table 13 (normalized text). V runs a CTranslate2 conversion, so its results may differ."
         }
-      ]
+      ],
+      "recommended": false,
+      "recommendation_reason": null
     }
   ],
   "disk": {
@@ -88,6 +90,8 @@ HTTP 200. One entry for every catalog model, installed or not.
 | `source`, `revision` | Pinned provenance: repository commit SHA or, for custom folder/URL imports, a content-derived revision. Catalog release assets use SHA-256 and may have null source/revision. |
 | `capabilities` | Sorted list of capability strings the model declares (vocabulary below). Always present; never empty. |
 | `profile` | `fast` or `quality`; `null` for diarization and speech synthesis. |
+| `recommended` | `true` when the measured hardware recommends this ASR model. Defaults to `false`. |
+| `recommendation_reason` | Stable reason code (`gpu_fast_default`, `gpu_quality_fits`, `gpu_limited_medium`, `gpu_limited_small`, `cpu_default`, `cpu_low_ram`, `long_audio_european`) or `null`. |
 | `size_bytes` | Sum of the catalog's expected files (what would be downloaded). |
 | `installed` | `true` if there is a valid V manifest for exactly that source and revision. A different revision installed earlier does not count. |
 | `disk_bytes` | **Real size** of the installed model's files (sum of `lstat`), also if they are hardlinks to the Buzz cache; `null` if not installed. Never 0 for an installed model. |
