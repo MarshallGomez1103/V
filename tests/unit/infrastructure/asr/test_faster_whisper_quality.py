@@ -10,7 +10,11 @@ from typing import BinaryIO
 
 from voz.application.asr_device_selection import ComputeDevice, ExecutionDecision
 from voz.application.ports.transcription import TranscriptionOptions
-from voz.application.quality_profiles import ACADEMIC_PROFILE, DEFAULT_PROFILE
+from voz.application.quality_profiles import (
+    ACADEMIC_PROFILE,
+    DEFAULT_PROFILE,
+    LONG_FORM_PROFILE,
+)
 from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.processing_profile import ComputePrecision
 from voz.infrastructure.asr.faster_whisper import FasterWhisperProvider
@@ -169,6 +173,36 @@ def test_style_prompt_becomes_initial_prompt_next_to_the_glossary_hotwords() -> 
     # Both coexist: hotwords are prepended to every window, the prompt seeds the first.
     assert call["hotwords"] == "VOZ"
     assert call["initial_prompt"] == "Habla formal. Usa tildes."
+
+
+def test_long_form_profile_passes_thresholds_and_guards_silence_threshold() -> None:
+    engine = _Engine()
+    _transcribe(engine, quality_profile=LONG_FORM_PROFILE, word_timestamps=True)
+    with_words = engine.calls[0]
+    assert with_words["condition_on_previous_text"] is False
+    assert with_words["vad_filter"] is True
+    assert with_words["temperature"] == [0.0, 0.2, 0.4]
+    assert with_words["compression_ratio_threshold"] == 2.4
+    assert with_words["log_prob_threshold"] == -1.0
+    assert with_words["hallucination_silence_threshold"] == 2.0
+    assert with_words["repetition_penalty"] == 1.1
+
+    engine_no_words = _Engine()
+    _transcribe(
+        engine_no_words, quality_profile=LONG_FORM_PROFILE, word_timestamps=False
+    )
+    without_words = engine_no_words.calls[0]
+    assert without_words["compression_ratio_threshold"] == 2.4
+    assert without_words["repetition_penalty"] == 1.1
+    assert "hallucination_silence_threshold" not in without_words
+
+
+def test_long_form_retry_without_words_drops_hallucination_silence_threshold() -> None:
+    engine = _Engine(fail_first=True)
+    _transcribe(engine, quality_profile=LONG_FORM_PROFILE, word_timestamps=True)
+    assert [call["word_timestamps"] for call in engine.calls] == [True, False]
+    assert engine.calls[0]["hallucination_silence_threshold"] == 2.0
+    assert "hallucination_silence_threshold" not in engine.calls[1]
 
 
 def test_no_prompt_adds_no_initial_prompt() -> None:

@@ -87,6 +87,11 @@ class QualityProfile:
     condition_on_previous_text: bool
     no_speech_threshold: float
     vad: VadSettings | None = None
+    compression_ratio_threshold: float | None = None
+    log_prob_threshold: float | None = None
+    hallucination_silence_threshold: float | None = None
+    repetition_penalty: float | None = None
+    no_repeat_ngram_size: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(cast(object, self.name), str) or not _NAME.fullmatch(
@@ -107,10 +112,45 @@ class QualityProfile:
         )
         if self.vad is not None and not isinstance(cast(object, self.vad), VadSettings):
             raise TypeError("vad must be VadSettings or None")
+        if self.compression_ratio_threshold is not None:
+            _finite(
+                self.compression_ratio_threshold,
+                field="compression_ratio_threshold",
+                low=0.5,
+                high=10.0,
+            )
+        if self.log_prob_threshold is not None:
+            _finite(
+                self.log_prob_threshold,
+                field="log_prob_threshold",
+                low=-10.0,
+                high=0.0,
+            )
+        if self.hallucination_silence_threshold is not None:
+            _finite(
+                self.hallucination_silence_threshold,
+                field="hallucination_silence_threshold",
+                low=0.0,
+                high=60.0,
+            )
+        if self.repetition_penalty is not None:
+            _finite(
+                self.repetition_penalty,
+                field="repetition_penalty",
+                low=1.0,
+                high=5.0,
+            )
+        if self.no_repeat_ngram_size is not None:
+            _integer(
+                self.no_repeat_ngram_size,
+                field="no_repeat_ngram_size",
+                low=0,
+                high=20,
+            )
 
     def to_dict(self) -> dict[str, object]:
         """Stable JSON-able form stored with the job and shown by the API."""
-        return {
+        data: dict[str, object] = {
             "name": self.name,
             "version": self.version,
             "beam_size": self.beam_size,
@@ -119,6 +159,17 @@ class QualityProfile:
             "no_speech_threshold": self.no_speech_threshold,
             "vad": None if self.vad is None else self.vad.to_dict(),
         }
+        for key in (
+            "compression_ratio_threshold",
+            "log_prob_threshold",
+            "hallucination_silence_threshold",
+            "repetition_penalty",
+            "no_repeat_ngram_size",
+        ):
+            value = getattr(self, key)
+            if value is not None:
+                data[key] = value
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> QualityProfile:
@@ -141,6 +192,15 @@ class QualityProfile:
             vad=None
             if raw_vad is None
             else VadSettings.from_dict(cast(dict[str, object], raw_vad)),
+            compression_ratio_threshold=cast(
+                float | None, data.get("compression_ratio_threshold")
+            ),
+            log_prob_threshold=cast(float | None, data.get("log_prob_threshold")),
+            hallucination_silence_threshold=cast(
+                float | None, data.get("hallucination_silence_threshold")
+            ),
+            repetition_penalty=cast(float | None, data.get("repetition_penalty")),
+            no_repeat_ngram_size=cast(int | None, data.get("no_repeat_ngram_size")),
         )
 
 

@@ -228,7 +228,11 @@ def _metric(
     return number
 
 
-def _decoding_arguments(options: TranscriptionOptions) -> dict[str, object]:
+def _decoding_arguments(
+    options: TranscriptionOptions,
+    *,
+    word_timestamps: bool = False,
+) -> dict[str, object]:
     """Engine keyword arguments for the quality profile and glossary (S13.01-03).
 
     No profile and no glossary add nothing, so the engine keeps its own defaults.
@@ -251,6 +255,20 @@ def _decoding_arguments(options: TranscriptionOptions) -> dict[str, object]:
         )
         if profile.vad is not None:
             arguments["vad_parameters"] = profile.vad.to_dict()
+        for key in (
+            "compression_ratio_threshold",
+            "log_prob_threshold",
+            "repetition_penalty",
+            "no_repeat_ngram_size",
+        ):
+            value = getattr(profile, key)
+            if value is not None:
+                arguments[key] = value
+        # faster-whisper only honors hallucination_silence_threshold with words.
+        if word_timestamps and profile.hallucination_silence_threshold is not None:
+            arguments["hallucination_silence_threshold"] = (
+                profile.hallucination_silence_threshold
+            )
     if options.glossary:
         arguments["hotwords"] = ", ".join(options.glossary)
     if options.prompt:
@@ -478,7 +496,7 @@ class FasterWhisperProvider:
                     options.clip.end_ms / 1_000,
                 ]
             ),
-            **_decoding_arguments(options),
+            **_decoding_arguments(options, word_timestamps=word_timestamps),
         )
         try:
             self._raise_if_cancelled(cancellation)
