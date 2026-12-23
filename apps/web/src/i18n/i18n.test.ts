@@ -10,6 +10,7 @@ import {
   setLang,
   translate,
   translateCode,
+  translateIn,
   translatePlural,
 } from './i18n'
 import { MESSAGES, type MessageKey } from './messages'
@@ -166,5 +167,14 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
+  })
+
+  it('registers Russian (beta) with ru-RU plural fallback and translated titles', () => {
+    expect(isLang('ru')).toBe(true)
+    expect(localeOf('ru')).toBe('ru-RU')
+    expect(translateIn('ru', 'app.title')).toBe('V · Локальный голосовой ИИ')
+    expect(pluralKey('seg.count', 1, 'ru')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 2, 'ru')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 5, 'ru')).toBe('seg.count_other')
   })
 })
