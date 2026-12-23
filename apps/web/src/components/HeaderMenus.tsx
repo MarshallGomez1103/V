@@ -17,6 +17,7 @@ import {
 } from '../theme/appearance'
 import { AppVersion } from './AppVersion'
 import { DesktopShortcut } from './DesktopShortcut'
+import { DiagnosticsDownload } from './DiagnosticsDownload'
 import './HeaderMenus.scss'
 
 interface MenuProps {
@@ -189,6 +190,7 @@ export function SettingsMenu() {
         </div>
       </fieldset>
       <DesktopShortcut active={open} />
+      <DiagnosticsDownload />
       <AppVersion active={open} />
       </>
       )}

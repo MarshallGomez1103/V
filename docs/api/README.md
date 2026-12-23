@@ -82,6 +82,7 @@ limited local subset under `/v1`; its endpoint error envelope differs from `/api
 | Speakers: list, rename, merge, assign | [speakers.md](speakers.md) |
 | Transcript verification policies and reports | [verification.md](verification.md) |
 | Export (TXT, Markdown, SRT, VTT, JSON) | [export.md](export.md) |
+| Redacted diagnostic bundle | [diagnostics.md](diagnostics.md) |
 | Waveform peaks | [waveform.md](waveform.md) |
 | Live transcription from the microphone | [live.md](live.md) |
 | Model manager and background install tasks | [models.md](models.md) |
