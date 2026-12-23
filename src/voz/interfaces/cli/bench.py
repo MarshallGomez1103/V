@@ -28,13 +28,16 @@ from voz.application.evaluation import (
     character_error_rate,
     word_error_rate,
 )
+from voz.application.loop_detection import count_repeated_segments
 from voz.application.ports.transcription import (
     TranscriptionError,
     TranscriptionOptions,
     TranscriptionProvider,
 )
+from voz.application.quality_profiles import get_profile
 from voz.domain.entities.model_descriptor import ModelDescriptor
 from voz.domain.entities.processing_profile import ComputePrecision
+from voz.domain.entities.quality_profile import QualityProfile
 from voz.infrastructure.asr.catalog import faster_whisper_catalog
 from voz.infrastructure.asr.faster_whisper import FasterWhisperProvider
 from voz.infrastructure.asr.system_resources import read_gpu_memory
@@ -85,6 +88,7 @@ class ItemResult:
     reference_words: int | None
     char_edits: int | None
     reference_chars: int | None
+    repeated_segments: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +98,7 @@ class Totals:
     rtf: float
     wer: float | None
     cer: float | None
+    repeated_segments: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -384,6 +389,7 @@ def run_benchmark(
     device: str,
     compute_type: str,
     word_timestamps: bool = False,
+    quality_profile: QualityProfile | None = None,
     children_ram: bool = False,
     clock: Callable[[], float] = time.perf_counter,
     vram_read: Callable[[], int | None] = read_vram_used_mib,
@@ -391,7 +397,10 @@ def run_benchmark(
 ) -> BenchReport:
     """Warm up (model load), then time every clip and score it against its reference."""
     options = TranscriptionOptions(
-        model=descriptor, language=language, word_timestamps=word_timestamps
+        model=descriptor,
+        language=language,
+        word_timestamps=word_timestamps,
+        quality_profile=quality_profile,
     )
     # A short silent clip forces the lazy model load before any clip is timed.
     # ponytail: load_seconds includes one second of inference; whisper.cpp
@@ -424,11 +433,13 @@ def run_benchmark(
                     reference_words=None if wer is None else wer.reference_length,
                     char_edits=None if cer is None else cer.edits,
                     reference_chars=None if cer is None else cer.reference_length,
+                    repeated_segments=count_repeated_segments(result.segments),
                 )
             )
     ram_peak = peak_rss_mib(children=children_ram)
     audio_total = sum(r.audio_seconds for r in results)
     wall_total = sum(r.wall_seconds for r in results)
+    repeated_total = sum(r.repeated_segments for r in results)
     return BenchReport(
         schema_version=SCHEMA_VERSION,
         engine=descriptor.provider_id,
@@ -446,6 +457,7 @@ def run_benchmark(
             rtf=wall_total / audio_total,
             wer=_corpus_rate(results, "word_edits", "reference_words"),
             cer=_corpus_rate(results, "char_edits", "reference_chars"),
+            repeated_segments=repeated_total,
         ),
         memory=Memory(
             ram_peak_mib=ram_peak,
@@ -573,11 +585,12 @@ def render_text(report: BenchReport) -> str:
         f"Dataset: {report.dataset}  idioma: {report.language or 'auto'}",
         f"Carga (arranque): {report.load_seconds:.2f} s",
         "",
-        f"{'audio':<28}{'dur s':>8}{'tiempo s':>10}{'RTF':>8}{'WER':>9}{'CER':>9}",
+        f"{'audio':<28}{'dur s':>8}{'tiempo s':>10}{'RTF':>8}"
+        f"{'WER':>9}{'CER':>9}{'REP':>6}",
     ]
     lines += [
         f"{r.audio[:27]:<28}{r.audio_seconds:>8.1f}{r.wall_seconds:>10.2f}"
-        f"{r.rtf:>8.3f}{pct(r.wer):>9}{pct(r.cer):>9}"
+        f"{r.rtf:>8.3f}{pct(r.wer):>9}{pct(r.cer):>9}{r.repeated_segments:>6}"
         for r in report.items
     ]
     t, m = report.totals, report.memory
@@ -590,7 +603,8 @@ def render_text(report: BenchReport) -> str:
     lines += [
         "",
         f"TOTAL {t.audio_seconds:.1f} s de audio en {t.wall_seconds:.2f} s  "
-        f"RTF {t.rtf:.3f}  WER {pct(t.wer)}  CER {pct(t.cer)}",
+        f"RTF {t.rtf:.3f}  WER {pct(t.wer)}  CER {pct(t.cer)}  "
+        f"REP {t.repeated_segments}",
         f"RAM pico: {m.ram_peak_mib:.0f} MiB (delta {m.ram_delta_mib:.0f})  "
         f"VRAM pico: {vram}",
     ]
@@ -606,6 +620,9 @@ _MODEL_DIR_OPTION = typer.Option(
     ..., "--model-dir", file_okay=False, help="Directorio local del modelo."
 )
 _LANGUAGE_OPTION = typer.Option(None, "--language", help="Anula el del manifest.")
+_PROFILE_OPTION = typer.Option(
+    None, "--profile", help="Perfil de decodificación (p. ej. default, academic)."
+)
 
 
 def bench_command(
@@ -626,6 +643,7 @@ def bench_command(
         "faster-whisper", "--engine", help="faster-whisper o whisper-cpp."
     ),
     language: str | None = _LANGUAGE_OPTION,
+    profile: str | None = _PROFILE_OPTION,
     json_output: bool = typer.Option(False, "--json", help="Salida JSON."),
 ) -> None:
     """Mide tiempo, RTF, RAM/VRAM y WER/CER. Nunca descarga modelos."""
@@ -641,6 +659,11 @@ def bench_command(
             raise BenchmarkError(
                 "benchmark_option_invalid", "whisper-cpp solo se mide en cpu."
             )
+        selected_profile: QualityProfile | None = None
+        if profile is not None:
+            selected_profile = get_profile(profile)
+            if selected_profile is None:
+                raise BenchmarkError("benchmark_option_invalid", "profile inválido.")
         precision = compute_type or ("float16" if device == "cuda" else "int8")
         try:
             ComputePrecision(precision)
@@ -667,6 +690,7 @@ def bench_command(
             language=language or data.language,
             device=device,
             compute_type=precision,
+            quality_profile=selected_profile,
             children_ram=engine == "whisper-cpp",
             environment=describe_environment(engine),
         )

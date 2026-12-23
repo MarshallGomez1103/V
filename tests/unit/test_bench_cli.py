@@ -316,3 +316,125 @@ def test_find_descriptor_for_whisper_cpp_uses_the_model_id() -> None:
     assert descriptor.model_id == "large-v3-turbo-q5_0"
     with pytest.raises(BenchmarkError):
         find_descriptor("whisper-cpp", "ggerganov/whisper.cpp", REVISION)
+
+
+class _LoopProvider:
+    provider_id = "faster-whisper"
+
+    def __init__(self) -> None:
+        self.seen_profile_names: list[str | None] = []
+
+    def transcribe(
+        self,
+        *,
+        audio: BinaryIO,
+        options: TranscriptionOptions,
+        cancellation: TranscriptionCancellationToken | None = None,
+    ) -> TranscriptionResult:
+        del audio, cancellation
+        self.seen_profile_names.append(
+            None if options.quality_profile is None else options.quality_profile.name
+        )
+        return TranscriptionResult(
+            segments=(
+                TranscriptionSegment(0, 1_000, "Hola."),
+                TranscriptionSegment(1_000, 2_000, "Gracias."),
+                TranscriptionSegment(2_000, 3_000, "Gracias."),
+                TranscriptionSegment(3_000, 4_000, "Gracias."),
+            ),
+            language="es",
+        )
+
+
+def test_run_benchmark_counts_repeated_segments_and_passes_profile(
+    tmp_path: Path,
+) -> None:
+    from voz.application.quality_profiles import ACADEMIC_PROFILE
+
+    root = _dataset(tmp_path / "ds", [{"audio": "a.wav"}])
+    _wav(root / "a.wav", 4)
+    provider = _LoopProvider()
+
+    report = run_benchmark(
+        provider=provider,
+        descriptor=_descriptor(),
+        dataset=load_dataset(root),
+        language="es",
+        device="cpu",
+        compute_type="int8",
+        quality_profile=ACADEMIC_PROFILE,
+        vram_read=lambda: None,
+    )
+
+    assert provider.seen_profile_names == ["academic", "academic"]
+    assert report.items[0].repeated_segments == 3
+    assert report.totals.repeated_segments == 3
+    rendered = render_text(report)
+    assert "REP" in rendered
+    assert "REP 3" in rendered
+
+
+def test_cli_json_includes_repeated_segments_and_rejects_unknown_profile(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data_home = tmp_path / "data"
+    root = _dataset(
+        data_home / "voz" / "benchmarks" / "loop",
+        [{"audio": "a.wav"}],
+    )
+    _wav(root / "a.wav", 4)
+    monkeypatch.setenv("XDG_DATA_HOME", str(data_home))
+
+    def fake_provider(
+        engine: str, model_dir: Path, *, device: str, compute_type: str
+    ) -> _LoopProvider:
+        del engine, model_dir, device, compute_type
+        return _LoopProvider()
+
+    monkeypatch.setattr(bench, "build_provider", fake_provider)
+    monkeypatch.setattr(bench, "read_vram_used_mib", lambda: None)
+
+    ok = CliRunner().invoke(
+        cli_app,
+        [
+            "bench",
+            "--model-dir",
+            str(tmp_path),
+            "--source",
+            "Systran/faster-whisper-large-v3",
+            "--revision",
+            "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+            "--dataset",
+            "loop",
+            "--device",
+            "cpu",
+            "--profile",
+            "default",
+            "--json",
+        ],
+    )
+    assert ok.exit_code == 0, ok.output
+    payload = json.loads(ok.output)
+    assert payload["items"][0]["repeated_segments"] == 3
+    assert payload["totals"]["repeated_segments"] == 3
+
+    bad = CliRunner().invoke(
+        cli_app,
+        [
+            "bench",
+            "--model-dir",
+            str(tmp_path),
+            "--source",
+            "Systran/faster-whisper-large-v3",
+            "--revision",
+            "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+            "--dataset",
+            "loop",
+            "--device",
+            "cpu",
+            "--profile",
+            "unknown_profile",
+        ],
+    )
+    assert bad.exit_code == 2
+    assert "benchmark_option_invalid" in bad.output
