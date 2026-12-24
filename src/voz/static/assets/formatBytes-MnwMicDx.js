@@ -1,1 +1,0 @@
-import{n as e,t}from"./i18n-BB0AwitK.js";var n=[`B`,`kB`,`MB`,`GB`,`TB`];function r(r){let i=Math.max(0,r),a=0;for(;i>=1e3&&a<n.length-1;)i/=1e3,a+=1;let o=+(a>=3&&i<100);return new Intl.NumberFormat(e(t()),{minimumFractionDigits:0,maximumFractionDigits:o}).format(i)+`\xA0`+n[a]}export{r as t};

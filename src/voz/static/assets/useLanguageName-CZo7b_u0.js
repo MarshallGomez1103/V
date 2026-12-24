@@ -1,1 +1,0 @@
-import{a as e,n as t}from"./i18n-BB0AwitK.js";function n(){let{lang:n}=e(),r=null;try{r=new Intl.DisplayNames(t(n),{type:`language`})}catch{r=null}return e=>{try{return r?.of(e)??e}catch{return e}}}export{n as t};
