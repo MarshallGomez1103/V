@@ -225,6 +225,8 @@ def test_get_models_serializes_the_documented_contract_without_paths() -> None:
         "license_id": None,
         "ram_bytes": None,
         "published_quality": [],
+        "recommended": False,
+        "recommendation_reason": None,
     }
     assert models[1]["installed"] is False
     assert models[1]["disk_bytes"] is None
@@ -232,6 +234,59 @@ def test_get_models_serializes_the_documented_contract_without_paths() -> None:
     assert models[1]["shared_bytes"] is None
     assert models[1]["external"] == [{"origin": "buzz"}]
     assert "/" not in json.dumps({**models[1], "source": "", "display_name": ""})
+
+
+def test_get_models_applies_hardware_recommendation_and_parakeet_highlight() -> None:
+    from voz.application.asr_device_selection import HardwareCapabilities
+
+    turbo = descriptor("turbo", "c" * 40)
+    parakeet = ModelDescriptor(
+        provider_id="sherpa-onnx-asr",
+        model_id="parakeet-tdt-0.6b-v3-int8",
+        display_name="Parakeet TDT 0.6B v3 (Parakeet Ultra)",
+        capabilities=frozenset({ModelCapability.TRANSCRIPTION, ModelCapability.CPU}),
+    )
+    whisper_cpp_small = ModelDescriptor(
+        provider_id="whisper-cpp",
+        model_id="small",
+        display_name="whisper.cpp Small",
+        capabilities=frozenset({ModelCapability.TRANSCRIPTION, ModelCapability.CPU}),
+    )
+
+    class _RecCatalog:
+        def entries(self) -> tuple[Entry, ...]:
+            return (
+                Entry(turbo, (Item(10),)),
+                Entry(parakeet, (Item(20),)),
+                Entry(whisper_cpp_small, (Item(30),)),
+            )
+
+    app = FastAPI()
+    app.include_router(
+        create_models_router(
+            ListModels(
+                _RecCatalog(),
+                Store(),
+                hardware_probe=lambda: HardwareCapabilities(
+                    frozenset({ComputePrecision.FLOAT16}),
+                    frozenset({ComputePrecision.INT8}),
+                    "GPU",
+                    vram_total_mib=4096,
+                ),
+            ),
+            RemoveModel(_RecCatalog(), Store(), Jobs(), Selections()),
+        )
+    )
+    status, body = asyncio.run(request(app, "GET", "/api/models"))
+    assert status == 200
+    items = cast(list[dict[str, object]], body["models"])
+    assert items[0]["recommended"] is False
+    assert items[0]["recommendation_reason"] is None
+    assert items[1]["recommended"] is False
+    assert items[1]["recommendation_reason"] == "long_audio_european"
+    # CPU-only whisper-cpp must not receive faster-whisper's GPU VRAM recommendation.
+    assert items[2]["recommended"] is False
+    assert items[2]["recommendation_reason"] is None
 
 
 def test_delete_model_frees_bytes() -> None:

@@ -26,6 +26,8 @@ _GIB = 1024
 GPU_FULL_VRAM_MIB = 6 * _GIB
 GPU_MEDIUM_VRAM_MIB = 5 * _GIB
 CPU_LOW_RAM_MIB = 8 * _GIB
+PARAKEET_MODEL_ID = "parakeet-tdt-0.6b-v3-int8"
+PARAKEET_LONG_AUDIO_REASON = "long_audio_european"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +47,12 @@ def recommend(model_id: str, hardware: HardwareCapabilities) -> Recommendation |
     """Recommendation for one catalog model; ``None`` means "no opinion"."""
     if not is_measured(hardware):
         return None
+    if model_id == PARAKEET_MODEL_ID:
+        if hardware.cuda_compute_types:
+            return Recommendation(False, PARAKEET_LONG_AUDIO_REASON)
+        if (hardware.ram_total_mib or 0) >= CPU_LOW_RAM_MIB:
+            return Recommendation(True, PARAKEET_LONG_AUDIO_REASON)
+        return None
     if hardware.cuda_compute_types:
         vram = hardware.vram_total_mib or 0
         if vram >= GPU_FULL_VRAM_MIB:
@@ -63,4 +71,10 @@ def recommend(model_id: str, hardware: HardwareCapabilities) -> Recommendation |
     return Recommendation(True, "cpu_default") if model_id == "small" else None
 
 
-__all__ = ["Recommendation", "is_measured", "recommend"]
+__all__ = [
+    "PARAKEET_LONG_AUDIO_REASON",
+    "PARAKEET_MODEL_ID",
+    "Recommendation",
+    "is_measured",
+    "recommend",
+]

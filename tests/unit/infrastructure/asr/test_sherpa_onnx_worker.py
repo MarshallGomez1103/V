@@ -122,3 +122,69 @@ def test_does_not_invent_language_when_native_result_has_none(tmp_path: Path) ->
     events: list[dict[str, object]] = []
     decode_audio(audio, engine, emit=events.append)
     assert events[-1] == {"type": "end", "language": None}
+
+
+def test_tokens_to_words_groups_sentencepiece_and_clamps_bounds(tmp_path: Path) -> None:
+    from voz.infrastructure.asr.sherpa_onnx_worker import tokens_to_words
+
+    words = tokens_to_words(
+        ["▁Ho", "la", "▁mun", "do"],
+        [0.0, 0.1, 0.4, 0.55],
+        window_start_ms=1_000,
+        window_end_ms=2_000,
+    )
+    assert words == [
+        {"start_ms": 1_000, "end_ms": 1_400, "text": "Hola", "probability": None},
+        {"start_ms": 1_400, "end_ms": 2_000, "text": "mundo", "probability": None},
+    ]
+    assert tokens_to_words([], [], window_start_ms=0, window_end_ms=1_000) == []
+    assert (
+        tokens_to_words(["▁a"], [0.0, 0.5], window_start_ms=0, window_end_ms=1_000)
+        == []
+    )
+
+    audio = tmp_path / "words.wav"
+    wav(audio, 16_000)
+    engine = Mock()
+    engine.create_stream.return_value.result = SimpleNamespace(
+        text="Hola mundo",
+        lang="es",
+        tokens=["▁Ho", "la", "▁mun", "do"],
+        timestamps=[0.0, 0.1, 0.4, 0.55],
+    )
+    events: list[dict[str, object]] = []
+    decode_audio(audio, engine, emit=events.append)
+    seg = next(event for event in events if event["type"] == "segment")
+    assert seg["words"] == [
+        {"start_ms": 0, "end_ms": 400, "text": "Hola", "probability": None},
+        {"start_ms": 400, "end_ms": 1_000, "text": "mundo", "probability": None},
+    ]
+
+    # Non-finite timestamps skipped; non-monotonic, end-of-window, and 1-ms
+    # windows stay non-overlapping.
+    assert tokens_to_words(
+        ["▁ok", "▁nan", "▁inf"],
+        [0.1, float("nan"), float("inf")],
+        window_start_ms=0,
+        window_end_ms=1_000,
+    ) == [{"start_ms": 100, "end_ms": 1_000, "text": "ok", "probability": None}]
+    non_mono = tokens_to_words(
+        ["▁uno", "▁dos", "▁tres"],
+        [0.5, 0.2, 5.0],
+        window_start_ms=0,
+        window_end_ms=1_000,
+    )
+    assert non_mono
+    from itertools import pairwise
+
+    for prev, curr in pairwise(non_mono):
+        assert int(str(curr["start_ms"])) >= int(str(prev["end_ms"]))
+    one_ms = tokens_to_words(
+        ["▁a", "▁b"],
+        [0.0, 0.0],
+        window_start_ms=500,
+        window_end_ms=501,
+    )
+    assert one_ms == [
+        {"start_ms": 500, "end_ms": 501, "text": "a", "probability": None}
+    ]

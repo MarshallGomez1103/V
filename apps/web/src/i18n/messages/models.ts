@@ -160,6 +160,42 @@ export const models = {
     'Lets you turn on "Detect who is speaking" in transcriptions. Works offline once installed.',
   ],
   'mm.speakers.table': ['Modelos de hablantes', 'Speaker models'],
+  'mm.recommended.badge': [
+    'Recomendado para tu equipo',
+    'Recommended for your computer',
+  ],
+  'mm.recommended.longAudio': [
+    'Recomendado para audios largos (25 idiomas europeos)',
+    'Recommended for long audio (25 European languages)',
+  ],
+  'mm.recommended.reason.gpu_fast_default': [
+    'Rápido y preciso en tu GPU.',
+    'Fast and accurate on your GPU.',
+  ],
+  'mm.recommended.reason.gpu_quality_fits': [
+    'Cabe en la memoria de tu GPU para máxima calidad.',
+    'Fits in your GPU memory for maximum quality.',
+  ],
+  'mm.recommended.reason.gpu_limited_medium': [
+    'Equilibrio recomendado para tu VRAM.',
+    'Recommended balance for your VRAM.',
+  ],
+  'mm.recommended.reason.gpu_limited_small': [
+    'Ajustado a la memoria de tu GPU.',
+    'Sized for your GPU memory.',
+  ],
+  'mm.recommended.reason.cpu_default': [
+    'Equilibrio recomendado para CPU.',
+    'Recommended balance for CPU.',
+  ],
+  'mm.recommended.reason.cpu_low_ram': [
+    'Ligero para equipos con poca memoria RAM.',
+    'Lightweight for computers with lower RAM.',
+  ],
+  'mm.recommended.reason.long_audio_european': [
+    'Recomendado para audios largos en 25 idiomas europeos.',
+    'Recommended for long audio across 25 European languages.',
+  ],
 
   'prov.title': ['Claves de API', 'API keys'],
   'prov.info.title': ['V es local por defecto.', 'V is local by default.'],

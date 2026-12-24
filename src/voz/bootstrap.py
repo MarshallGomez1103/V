@@ -109,6 +109,11 @@ from voz.infrastructure.asr.options import (
 )
 from voz.infrastructure.asr.runtime_cache import SingleRuntimeCache
 from voz.infrastructure.asr.sherpa_onnx import SherpaOnnxProvider
+from voz.infrastructure.asr.sherpa_onnx_catalog import (
+    PARAKEET_MODEL_ID,
+    SherpaAsrModelStore,
+    SherpaOnnxTranscriptionModelCatalog,
+)
 from voz.infrastructure.asr.sherpa_onnx_options import (
     SherpaOnnxRuntimeProbe,
 )
@@ -425,6 +430,7 @@ def create_app(
         require_space=model_store.require_custom_space,
     )
     custom_models = CustomModelStore(model_store, cache_root=resolved_paths.cache)
+    sherpa_asr_store = SherpaAsrModelStore(data_root=resolved_paths.data)
     tts_store = TtsModelStore(
         data_root=resolved_paths.data, custom_manifest=custom_models.manifest
     )
@@ -437,10 +443,15 @@ def create_app(
         whisper_cpp_available=lambda: whisper_cpp_probe.availability().available,
         diarization_runtime_available=sherpa_available,
         tts_runtime_available=sherpa_available,
+        sherpa_asr_runtime_available=sherpa_asr_available,
         custom_models=custom_models.managed_entries,
     )
     managed_store = RoutingModelStore(
-        model_store, diarization_store, tts_store, custom=custom_models
+        model_store,
+        diarization_store,
+        tts_store,
+        custom=custom_models,
+        sherpa_asr=sherpa_asr_store,
     )
     model_catalog = FasterWhisperModelCatalog()
     buzz_cache = BuzzModelCache()
@@ -467,6 +478,7 @@ def create_app(
             CompositeCatalog(
                 (
                     *local_catalogs,
+                    SherpaOnnxTranscriptionModelCatalog(sherpa_asr_store),
                     CloudTranscriptionCatalog(cloud_descriptors, CLOUD_PROVIDER_LABELS),
                     CompatibleModels(compatible_store, ModelCapability.TRANSCRIPTION),
                     CustomModelCatalog(custom_models, ModelCapability.TRANSCRIPTION),
@@ -545,8 +557,15 @@ def create_app(
         elif provider_id == "elevenlabs":
             provider = ElevenLabsScribeProvider(secrets=secrets)
         elif provider_id == "sherpa-onnx-asr":
+
+            class _SherpaResolver:
+                def resolve_path(self, descriptor: ModelDescriptor) -> Path:
+                    if descriptor.model_id == PARAKEET_MODEL_ID:
+                        return sherpa_asr_store.resolve_path(descriptor)
+                    return model_store.resolve_path(descriptor)
+
             provider = SherpaOnnxProvider(
-                model_resolver=model_store, temp_root=resolved_paths.cache
+                model_resolver=_SherpaResolver(), temp_root=resolved_paths.cache
             )
         elif provider_id == "whisper-cpp":
             binary = whisper_cpp_probe.availability().binary
@@ -956,6 +975,9 @@ def create_app(
                     ),
                     *(("sherpa-onnx-tts",) if sherpa_available() else ()),
                     *(("sherpa-onnx-asr",) if sherpa_asr_available() else ()),
+                ),
+                hardware_probe=lambda: (
+                    FasterWhisperRuntimeProbe().probe("faster-whisper").hardware
                 ),
             ),
             RemoveModel(

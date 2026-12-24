@@ -8,6 +8,13 @@ from typing import Protocol
 from uuid import UUID
 
 from voz.application.admission import AdmissionGate
+from voz.application.asr_device_selection import HardwareCapabilities
+from voz.application.hardware_recommendation import (
+    PARAKEET_LONG_AUDIO_REASON,
+    PARAKEET_MODEL_ID,
+    is_measured,
+    recommend,
+)
 from voz.application.model_keys import model_key, normalize_key
 from voz.application.ports.disk_space import DiskLocation, DiskSpacePort
 from voz.application.ports.external_models import ExternalModelSource
@@ -196,6 +203,8 @@ class ModelStatus:
     ram_bytes: int | None = None
     published_quality: tuple[PublishedFigure, ...] = ()
     display_name_code: str | None = None
+    recommended: bool = False
+    recommendation_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,12 +229,36 @@ class ListModels:
     disk_space: DiskSpacePort | None = None
     external: ExternalModelSource | None = None
     custom_engines: tuple[str, ...] = ()
+    hardware_probe: Callable[[], HardwareCapabilities | None] | None = None
 
     def execute(self) -> ModelList:
         candidates = () if self.external is None else self.external.find_candidates()
+        hardware = None if self.hardware_probe is None else self.hardware_probe()
+        measured = hardware is not None and is_measured(hardware)
         models: list[ModelStatus] = []
         for entry in self.catalog.entries():
             descriptor = entry.descriptor
+            recommended = False
+            recommendation_reason: str | None = None
+            is_parakeet = (
+                descriptor.provider_id == "sherpa-onnx-asr"
+                and descriptor.model_id == PARAKEET_MODEL_ID
+            )
+            if (
+                entry.kind == "asr"
+                and entry.runtime_available
+                and (descriptor.provider_id == "faster-whisper" or is_parakeet)
+            ):
+                rec = (
+                    recommend(descriptor.model_id, hardware)
+                    if measured and hardware is not None
+                    else None
+                )
+                if rec is not None:
+                    recommended = rec.recommended
+                    recommendation_reason = rec.reason
+                elif is_parakeet:
+                    recommendation_reason = PARAKEET_LONG_AUDIO_REASON
             installed = self.store.is_installed(descriptor)
             disk_bytes = self.store.disk_usage(descriptor) if installed else None
             reclaimable = (
@@ -279,6 +312,8 @@ class ListModels:
                     license_id=entry.license_id,
                     ram_bytes=entry.ram_bytes,
                     published_quality=tuple(entry.published_quality),
+                    recommended=recommended,
+                    recommendation_reason=recommendation_reason,
                 )
             )
         # ponytail: models share the data volume with originals/derivatives.

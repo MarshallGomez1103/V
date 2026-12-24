@@ -22,6 +22,7 @@ from voz.application.ports.transcription import (
     TranscriptionOptions,
     TranscriptionResult,
     TranscriptionSegment,
+    TranscriptionWord,
 )
 from voz.domain.entities.model_descriptor import ModelDescriptor
 from voz.infrastructure.asr.sherpa_onnx_options import (
@@ -283,7 +284,40 @@ class SherpaOnnxProvider:
                                     or end - start > 30000
                                 ):
                                     raise _failure()
-                                segments.append(TranscriptionSegment(start, end, text))
+                                raw_words = item.get("words")
+                                parsed_words: list[TranscriptionWord] = []
+                                if isinstance(raw_words, list):
+                                    prev_word_end = start
+                                    for raw_word in cast(list[object], raw_words):
+                                        if not isinstance(raw_word, dict):
+                                            raise _failure()
+                                        wd = cast(dict[str, object], raw_word)
+                                        ws, we, wt = (
+                                            wd.get("start_ms"),
+                                            wd.get("end_ms"),
+                                            wd.get("text"),
+                                        )
+                                        if (
+                                            type(ws) is not int
+                                            or type(we) is not int
+                                            or not isinstance(wt, str)
+                                            or not wt
+                                            or ws < prev_word_end
+                                            or we <= ws
+                                            or we > end
+                                        ):
+                                            raise _failure()
+                                        parsed_words.append(
+                                            TranscriptionWord(ws, we, wt, None)
+                                        )
+                                        prev_word_end = we
+                                elif raw_words is not None:
+                                    raise _failure()
+                                segments.append(
+                                    TranscriptionSegment(
+                                        start, end, text, words=tuple(parsed_words)
+                                    )
+                                )
                             elif kind == "progress":
                                 current = item.get("position_ms")
                                 if (

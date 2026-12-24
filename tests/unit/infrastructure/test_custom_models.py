@@ -1451,7 +1451,11 @@ def test_nemo_transducer_import_is_cpu_only_and_persists_after_restart(
     assert preview.descriptor.profile is not None
     assert preview.descriptor.profile.cpu_precision is ComputePrecision.NATIVE
     assert preview.descriptor.capabilities == frozenset(
-        {ModelCapability.CPU, ModelCapability.TRANSCRIPTION}
+        {
+            ModelCapability.CPU,
+            ModelCapability.TRANSCRIPTION,
+            ModelCapability.WORD_TIMESTAMPS,
+        }
     )
     descriptor = importer.execute(preview.id, confirm=True)
     installed = files.resolve_path(descriptor)
