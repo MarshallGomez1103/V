@@ -54,6 +54,12 @@ export const shell = {
   // Apariencia
   'settings.label': ['Ajustes', 'Settings'],
   'settings.version': ['Versión {version}', 'Version {version}'],
+  'settings.diagnostics.title': ['Diagnóstico', 'Diagnostics'],
+  'settings.diagnostics.download': ['Descargar diagnóstico', 'Download diagnostics'],
+  'settings.diagnostics.help': [
+    'Paquete ZIP sin rutas personales, audios ni transcripciones.',
+    'ZIP bundle with no personal paths, audio, or transcripts.',
+  ],
   'appearance.design': ['Sistema de diseño', 'Design system'],
   'design.carbon': ['Carbon', 'Carbon'],
   'design.carbon.hint': [

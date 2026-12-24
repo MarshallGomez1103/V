@@ -226,6 +226,7 @@ from voz.infrastructure.tts.sherpa_provider import sherpa_tts_provider
 from voz.interfaces.api.app_update import SelfUpdate, create_app_update_router
 from voz.interfaces.api.custom_model_uploads import create_custom_model_uploads_router
 from voz.interfaces.api.desktop_shortcut import create_desktop_shortcut_router
+from voz.interfaces.api.diagnostics import create_diagnostics_router
 from voz.interfaces.api.export import create_export_router
 from voz.interfaces.api.health import router as health_router
 from voz.interfaces.api.host_guard import LOOPBACK_HOSTS, HostGuardMiddleware
@@ -856,6 +857,7 @@ def create_app(
         )
     )
     application.include_router(create_quality_profiles_router())
+    application.include_router(create_diagnostics_router(resolved_paths))
     application.include_router(
         create_media_router(
             import_media_usecase,
