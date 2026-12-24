@@ -6,9 +6,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from voz.application.diarization_reconcile import reconcile_turns
+from voz.application.diarization_reconcile import (
+    reconcile_turns,
+    split_segments_at_speaker_turns,
+)
 from voz.application.ports.diarization import DiarizedTurn
+from voz.application.quality_flags import REPETITION, SILENCE_HALLUCINATION
 from voz.domain.entities.segment import Segment
+from voz.domain.entities.word import Word
 
 _TRANSCRIPT = uuid4()
 
@@ -151,3 +156,142 @@ def test_invalid_ratio_is_rejected(ratio: float) -> None:
 def test_assignment_keys_are_segment_ids() -> None:
     segment = _segment(0, 10)
     assert isinstance(next(iter(reconcile_turns([segment], []).assignments)), UUID)
+
+
+def test_flagged_hallucination_segments_get_no_speaker() -> None:
+    normal = _segment(0, 2_000)
+    hallucination = Segment(
+        _TRANSCRIPT, 2_000, 3_500, "Gracias.", quality_flags=(SILENCE_HALLUCINATION,)
+    )
+    looped_hallucination = Segment(
+        _TRANSCRIPT,
+        3_500,
+        5_000,
+        "Gracias.",
+        quality_flags=(REPETITION, SILENCE_HALLUCINATION),
+    )
+    repetition_only = Segment(
+        _TRANSCRIPT, 5_000, 6_500, "no no no", quality_flags=(REPETITION,)
+    )
+    after = _segment(6_500, 8_500)
+    turns = [_turn(0, 8_500, "A")]
+
+    result = reconcile_turns(
+        [normal, hallucination, looped_hallucination, repetition_only, after], turns
+    )
+
+    assert result.assignments == {
+        normal.id: "A",
+        hallucination.id: None,
+        looped_hallucination.id: None,
+        repetition_only.id: "A",
+        after.id: "A",
+    }
+
+
+def test_tiny_isolated_speaker_flip_boundary_999ms_vs_1000ms() -> None:
+    before = _segment(0, 3_000)
+    sub_second = _segment(3_000, 3_999)
+    after = _segment(3_999, 7_000)
+    turns = [_turn(0, 3_000, "A"), _turn(3_000, 3_999, "B"), _turn(3_999, 7_000, "A")]
+
+    assert reconcile_turns([before, sub_second, after], turns).assignments == {
+        before.id: "A",
+        sub_second.id: "A",
+        after.id: "A",
+    }
+
+    full_second = _segment(3_000, 4_000)
+    after_full = _segment(4_000, 7_000)
+    turns_full = [
+        _turn(0, 3_000, "A"),
+        _turn(3_000, 4_000, "B"),
+        _turn(4_000, 7_000, "A"),
+    ]
+    assert reconcile_turns(
+        [before, full_second, after_full], turns_full
+    ).assignments == {
+        before.id: "A",
+        full_second.id: "B",
+        after_full.id: "A",
+    }
+
+
+def test_tiny_isolated_speaker_flip_is_smoothed_into_surrounding_speaker() -> None:
+    before = _segment(0, 3_000)
+    tiny = _segment(3_000, 3_600)
+    after = _segment(3_600, 7_000)
+    turns = [_turn(0, 3_000, "A"), _turn(3_000, 3_600, "B"), _turn(3_600, 7_000, "A")]
+
+    result = reconcile_turns([before, tiny, after], turns)
+
+    assert result.assignments == {
+        before.id: "A",
+        tiny.id: "A",
+        after.id: "A",
+    }
+
+
+def test_tiny_flagged_segment_stays_unassigned_even_when_flanked() -> None:
+    before = _segment(0, 3_000)
+    tiny_flagged = Segment(
+        _TRANSCRIPT, 3_000, 3_500, "Gracias.", quality_flags=(SILENCE_HALLUCINATION,)
+    )
+    after = _segment(3_500, 7_000)
+    turns = [_turn(0, 3_000, "A"), _turn(3_000, 3_500, "B"), _turn(3_500, 7_000, "A")]
+
+    result = reconcile_turns([before, tiny_flagged, after], turns)
+
+    assert result.assignments == {
+        before.id: "A",
+        tiny_flagged.id: None,
+        after.id: "A",
+    }
+
+
+def test_split_segments_at_speaker_turns_splits_on_word_boundaries() -> None:
+    seg_id = uuid4()
+    words = (
+        Word(seg_id, 0, 400, "Hola"),
+        Word(seg_id, 400, 900, "mundo"),
+        Word(seg_id, 1_100, 1_500, "buenos"),
+        Word(seg_id, 1_500, 2_000, "días"),
+    )
+    segment = Segment(
+        _TRANSCRIPT, 0, 2_000, "Hola mundo buenos días", id=seg_id, words=words
+    )
+    turns = [_turn(0, 1_000, "A"), _turn(1_000, 2_000, "B")]
+
+    pieces = split_segments_at_speaker_turns([segment], turns)
+
+    assert len(pieces) == 2
+    assert (pieces[0].start_ms, pieces[0].end_ms, pieces[0].text) == (
+        0,
+        900,
+        "Hola mundo",
+    )
+    assert (pieces[1].start_ms, pieces[1].end_ms, pieces[1].text) == (
+        1_100,
+        2_000,
+        "buenos días",
+    )
+    assert [w.text for w in pieces[0].words] == ["Hola", "mundo"]
+    assert [w.text for w in pieces[1].words] == ["buenos", "días"]
+    assert pieces[0].end_ms <= pieces[1].start_ms
+
+
+def test_split_segments_keeps_single_speaker_or_wordless_segments_unchanged() -> None:
+    wordless = _segment(0, 2_000)
+    turns = [_turn(0, 1_000, "A"), _turn(1_000, 2_000, "B")]
+    assert split_segments_at_speaker_turns([wordless], turns) == (wordless,)
+
+    seg_id = uuid4()
+    one_speaker = Segment(
+        _TRANSCRIPT,
+        0,
+        2_000,
+        "Todo bien",
+        id=seg_id,
+        words=(Word(seg_id, 0, 400, "Todo"), Word(seg_id, 400, 900, "bien")),
+    )
+    assert split_segments_at_speaker_turns([one_speaker], turns) == (one_speaker,)
