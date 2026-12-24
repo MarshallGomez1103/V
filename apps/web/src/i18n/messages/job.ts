@@ -191,6 +191,69 @@ export const job = {
     'Cancelaste esta transcripción. La grabación original sigue intacta.',
     'You cancelled this transcription. The original recording is intact.',
   ],
+  'err.details.code': ['Código', 'Code'],
+  'err.details.action': ['Qué hacer', 'What to do'],
+  'err.details.show': ['Ver detalles', 'Show details'],
+  'err.details.hide': ['Ocultar detalles', 'Hide details'],
+  'err.details.copy': ['Copiar detalles', 'Copy details'],
+  'err.details.copied': ['Detalles copiados', 'Details copied'],
+  'err.details.copyFailed': [
+    'No se pudieron copiar los detalles.',
+    'Could not copy the details.',
+  ],
+  'err.details.report': ['Reportar en GitHub', 'Report on GitHub'],
+  'err.details.reportTitle': [
+    'Vista previa del reporte en GitHub',
+    'GitHub issue preview',
+  ],
+  'err.details.reportNote': [
+    'Solo se envían la versión de V, el sistema operativo y el código del error. Nunca se incluyen rutas personales, audios ni transcripciones.',
+    'Only the V version, operating system, and error code are included. Personal paths, audio, and transcripts are never included.',
+  ],
+  'err.details.reportConfirm': ['Abrir en GitHub', 'Open on GitHub'],
+  'err.details.reportFieldTitle': ['Título', 'Title'],
+  'err.details.reportFieldBody': ['Contenido', 'Body'],
+  'err.details.unknown': ['unknown', 'unknown'],
+  'job.fix.generic': [
+    'Vuelve a intentarlo. Si el problema sigue, copia los detalles técnicos para revisarlos.',
+    'Try again. If the problem continues, copy the technical details to review them.',
+  ],
+  'job.fix.model_missing': [
+    'Abre Modelos, instala el modelo elegido y vuelve a iniciar la transcripción.',
+    'Open Models, install the selected model, and start the transcription again.',
+  ],
+  'job.fix.out_of_memory': [
+    'Cierra otras aplicaciones pesadas o elige un modelo más pequeño y vuelve a intentarlo.',
+    'Close other heavy applications or choose a smaller model and try again.',
+  ],
+  'job.fix.timeout': [
+    'Intenta con un audio más corto o un modelo más rápido (por ejemplo, turbo).',
+    'Try a shorter audio clip or a faster model (for example, turbo).',
+  ],
+  'job.fix.media_normalization_tool_unavailable': [
+    'Instala FFmpeg en el equipo y reinicia V.',
+    'Install FFmpeg on this computer and restart V.',
+  ],
+  'job.fix.media_normalization_invalid_source': [
+    'Comprueba que el archivo de audio siga disponible y vuelve a importarlo.',
+    'Check that the audio file is still available and import it again.',
+  ],
+  'job.fix.media_normalization_corrupted_media': [
+    'Prueba a reproducir el audio fuera de V o conviértelo a WAV antes de importarlo.',
+    'Try playing the audio outside V or convert it to WAV before importing.',
+  ],
+  'job.fix.media_normalization_io_error': [
+    'Libera espacio en disco, revisa los permisos de escritura y vuelve a intentarlo.',
+    'Free up disk space, check write permissions, and try again.',
+  ],
+  'job.fix.transcription_provider_failed': [
+    'Revisa la sección Modelos y vuelve a intentarlo; si falla otra vez, cambia al modo CPU o a otro modelo.',
+    'Check the Models section and try again; if it fails again, switch to CPU mode or another model.',
+  ],
+  'job.fix.cloud_consent_expired': [
+    'Vuelve a lanzar la transcripción y confirma de nuevo el envío al proveedor en la nube.',
+    'Launch the transcription again and confirm sending data to the cloud provider again.',
+  ],
   'job.diarFailed.title': [
     'No se pudo separar a los hablantes',
     'Speakers could not be separated',

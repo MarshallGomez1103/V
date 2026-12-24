@@ -18,6 +18,7 @@ import { parseIso } from '../lib/time'
 import { Busy } from './Busy'
 import { CloudBadge } from './CloudBadge'
 import { Term } from './Hint'
+import { ErrorDetails } from './ErrorDetails'
 import { Notice } from './Notice'
 import { Panel } from './Panel'
 import { DeviceLabel, ProcessingProfileLabel } from './TechTerms'
@@ -320,7 +321,7 @@ export function JobScreen({ job, loading, error, onCancel, onAdjust, mediaDurati
         </p>
       ) : null}
 
-      {failed ? <Notice kind="error" title={failureMessage(job.error_code)} /> : null}
+      {failed ? <ErrorDetails code={job.error_code} message={failureMessage(job.error_code)} /> : null}
       {cancelled ? <Notice kind="info" title={t('job.cancelled.note')} /> : null}
       {error ? <Notice kind="error" title={error} /> : null}
 
