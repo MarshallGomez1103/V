@@ -7,6 +7,8 @@
 
 .voz-headermenu__content {
   min-inline-size: 17rem;
+  max-block-size: calc(100dvh - 4rem);
+  overflow-y: auto;
   padding: $spacing-03 0;
   background: $layer-01;
   color: $text-primary;

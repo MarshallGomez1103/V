@@ -232,3 +232,52 @@ def test_store_rejects_unsafe_member_and_duplicate_target(
     with pytest.raises(ModelInstallationError) as exc_info2:
         store2.install()
     assert exc_info2.value.code is ModelInstallationFailureCode.INVALID_SNAPSHOT
+
+
+def test_store_preserves_staging_part_file_for_resume_and_rejects_dir_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = tmp_path / "ok.tar.bz2"
+    size, sha = _make_archive(archive, "pkg", _VALID_FILES)
+    artifact = SherpaAsrArtifact(
+        model_id=PARAKEET_MODEL_ID,
+        name=archive.name,
+        url="https://example.invalid/ok.tar.bz2",
+        size_bytes=size,
+        sha256=sha,
+        archive_root="pkg",
+        file_roles=_ROLES,
+        license="CC-BY-4.0",
+        license_id="CC-BY-4.0",
+    )
+    data_root = tmp_path / "data_resume"
+    store = SherpaAsrModelStore(data_root=data_root, artifact=artifact)
+    staging = data_root / "models" / f"sherpa-onnx-asr.{PARAKEET_MODEL_ID}.installing"
+    staging.mkdir(parents=True)
+    part = staging / f"{archive.name}.part"
+    part.write_bytes(b"partial-bytes")
+    seen_part: list[bool] = []
+
+    def _check_part(
+        self: ArtifactFetcher,
+        art: object,
+        on_bytes: object,
+        cancelled: object,
+    ) -> Path:
+        del self, art, on_bytes, cancelled
+        seen_part.append(part.exists())
+        return archive
+
+    monkeypatch.setattr(ArtifactFetcher, "fetch", _check_part)
+    store.install()
+    assert seen_part == [True]
+
+    # Symlinked model directory must never report as installed.
+    data_sym = tmp_path / "data_sym"
+    real_dir = data_sym / "models" / "sherpa-onnx-asr" / PARAKEET_MODEL_ID
+    real_dir.parent.mkdir(parents=True)
+    target = tmp_path / "external_dir"
+    target.mkdir()
+    real_dir.symlink_to(target)
+    sym_store = SherpaAsrModelStore(data_root=data_sym, artifact=artifact)
+    assert not sym_store.is_installed(PARAKEET_DESCRIPTOR)

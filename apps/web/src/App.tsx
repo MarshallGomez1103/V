@@ -218,6 +218,11 @@ export function App() {
         return
       }
       observer = new MutationObserver(() => {
+        if (document.activeElement !== document.body && document.activeElement !== null) {
+          observer?.disconnect()
+          observer = null
+          return
+        }
         if (focusHeading()) {
           observer?.disconnect()
           observer = null

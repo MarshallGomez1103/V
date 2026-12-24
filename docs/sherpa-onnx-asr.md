@@ -27,13 +27,15 @@ loading in a separate process before publishing an imported model.
 Installed models appear in transcription options and the local compatible audio
 API. CPU execution reports **Native** precision: the model files determine
 quantization, and V does not claim to convert arbitrary ONNX weights to int8 or
-float16. Declared capabilities are transcription and CPU only.
+float16. Declared capabilities are `transcription`, `cpu`, and `word_timestamps`
+(words are reconstructed from SentencePiece token timestamps bounded to nominal
+30-second windows when the model returns tokens and timestamps).
 
 Each transcription invocation starts an owned child and loads the recognizer
 once. Normalized mono 16 kHz PCM audio is processed in consecutive windows of at
 most 30 seconds, including the final partial window. Segment times describe
-those windows; they are not measured speech boundaries. Word timestamps,
-alignment, confidence and language detection capability are not advertised.
+those windows; they are not measured speech boundaries. Alignment, confidence
+and language detection capability are not advertised.
 Language metadata is retained only when supplied by native results, without
 substituting a requested language for a detected one. Cancellation and deadlines
 terminate the owned child and remove temporary input and result files.
@@ -73,8 +75,10 @@ against the previous archive SHA-256
 bytes), before the mutable upstream release asset was updated on 2026-12-14.
 
 This verifies one model's CPU execution path, not WER, real-conversation quality,
-GPU support or compatibility with arbitrary NeMo checkpoints. The upstream
-model's timestamp capabilities do not change V's current nominal-window output.
+GPU support or compatibility with arbitrary NeMo checkpoints. Token-to-word
+timestamp reconstruction is implemented in the worker for models that emit
+tokens and timestamps, bounded to nominal 30-second windows; real word timings
+on the updated 2026-12-14 archive have not been re-measured yet.
 Parakeet's original weights are [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3);
 the sherpa conversion and its four-file layout are distinct from a native `.nemo`
 checkpoint. No weights are bundled with V. See

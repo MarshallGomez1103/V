@@ -146,10 +146,10 @@ Values are stable (persisted and serialized): new ones are only added.
 
 | Value | Meaning | Declared today by |
 | --- | --- | --- |
-| `transcription` | Speech to text | faster-whisper, whisper.cpp |
+| `transcription` | Speech to text | faster-whisper, whisper.cpp, sherpa-onnx-asr |
 | `translation` | Translate to English while transcribing | faster-whisper |
 | `language_detection` | Detects the spoken language | faster-whisper, whisper.cpp |
-| `word_timestamps` | Native per-word timings in the transcript (ADR-0008) | faster-whisper, whisper.cpp |
+| `word_timestamps` | Native per-word timings in the transcript (ADR-0008) | faster-whisper, whisper.cpp, sherpa-onnx-asr |
 | `diarization` | Speaker separation | `diarization:sherpa-default` |
 | `cpu`, `gpu` | Hardware the engine can run on | ASR models; `cpu` also diarization and speech synthesis |
 | `synthesis` | Text to speech | the `sherpa-onnx-tts:*` models |
@@ -386,8 +386,9 @@ Supported engines and families are `faster-whisper` / `ctranslate2`,
 `whisper-cpp` / `ggml`, and `sherpa-onnx-tts` / `kitten`, `kokoro`, `vits` or
 `matcha`, plus experimental `sherpa-onnx-asr` / `whisper` (encoder, decoder and
 tokens roles) or `nemo_transducer` (encoder, decoder, joiner and tokens). NeMo
-uses CPU, requires Automatic language and returns nominal windows without
-aligned words. See [ONNX ASR limits](../sherpa-onnx-asr.md). The engine must
+uses CPU, requires Automatic language, and derives word spans from token
+timestamps bounded to nominal 30-second windows when emitted by the model. See
+[ONNX ASR limits](../sherpa-onnx-asr.md). The engine must
 already be installed. `source_type` also accepts
 `huggingface` for a public repository ID and `url` for a standalone GGML file
 or a sherpa `.tar.bz2` package. Multi-file models can be supplied as a folder or

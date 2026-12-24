@@ -166,6 +166,8 @@ class SherpaAsrModelStore:
         return self._matches_descriptor(descriptor)
 
     def _manifest_valid(self) -> bool:
+        if self._directory.is_symlink():
+            return False
         try:
             manifest = json.loads((self._directory / _MANIFEST_NAME).read_text())
             sizes = manifest["files"]
@@ -236,11 +238,23 @@ class SherpaAsrModelStore:
         try:
             if self._staging.is_symlink():
                 self._staging.unlink()
-            elif self._staging.is_dir():
-                shutil.rmtree(self._staging)
             self._staging.mkdir(mode=0o700, parents=True, exist_ok=True)
             archive = self._fetcher.fetch(self._artifact, report, cancelled)
-            sizes = self._extract_archive(archive)
+            for target_name in (
+                *self._artifact.file_roles.values(),
+                *_OPTIONAL_NOTICE_FILES,
+                _CUSTOM_MANIFEST_NAME,
+                _MANIFEST_NAME,
+            ):
+                stale = self._staging / target_name
+                if stale.is_symlink() or stale.is_file():
+                    stale.unlink()
+            try:
+                sizes = self._extract_archive(archive, cancelled=cancelled)
+            except ModelInstallationError as error:
+                if error.code is _Code.INVALID_SNAPSHOT:
+                    shutil.rmtree(self._staging, ignore_errors=True)
+                raise
             archive.unlink(missing_ok=True)
             self._publish(sizes)
         except ModelInstallationError:
@@ -258,7 +272,9 @@ class SherpaAsrModelStore:
     def _sources(self) -> dict[str, str]:
         return {self._artifact.name: self._artifact.sha256}
 
-    def _extract_archive(self, archive: Path) -> dict[str, int]:
+    def _extract_archive(
+        self, archive: Path, *, cancelled: CancelCheck | None = None
+    ) -> dict[str, int]:
         required_targets = {
             f"{self._artifact.archive_root}/{filename}": filename
             for filename in self._artifact.file_roles.values()
@@ -291,6 +307,11 @@ class SherpaAsrModelStore:
                     written = 0
                     with source, dest.open("xb") as output:
                         while chunk := source.read(65_536):
+                            if cancelled is not None and cancelled():
+                                raise ModelInstallationError(
+                                    _Code.CANCELLED,
+                                    "The sherpa-onnx ASR model install was cancelled.",
+                                )
                             written += len(chunk)
                             extracted_bytes += len(chunk)
                             if extracted_bytes > _MAX_EXTRACTED_BYTES:
