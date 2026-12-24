@@ -173,18 +173,17 @@ i18n catalogs (Spanish and English), not hard-coded text.
 
 ### Help verify translations
 
-Spanish and English UI translations currently live in `apps/web/src/i18n/messages/*.ts`
-as `[es, en]` tuples. Additional community locales (`fr`, `pt`, `ru`, `zh`,
-`ja`, `ko`, `de`, `it`) are planned as machine-drafted beta catalogs under
-`apps/web/src/i18n/locales/` (not yet on `main`) and will improve through
-native-speaker review.
+Spanish and English UI translations live in `apps/web/src/i18n/messages/*.ts`
+as `[es, en]` tuples. Eight additional community beta locales (`fr`, `pt`,
+`ru`, `zh`, `ja`, `ko`, `de`, `it`) are machine-drafted catalogs under
+`apps/web/src/i18n/locales/` and will improve through native-speaker review.
 
 To review or fix a translation:
 
 1. Check the catalog entry (in `apps/web/src/i18n/messages/*.ts` for Spanish
-   and English, or under `apps/web/src/i18n/locales/` once a locale branch is
-   added) and preserve every `{placeholder}` token exactly as written in the
-   English source.
+   and English, or under `apps/web/src/i18n/locales/` for the beta locales)
+   and preserve every `{placeholder}` token exactly as written in the English
+   source.
 2. Run the frontend tests from `apps/web` to confirm non-empty entries,
    placeholder parity, and `_one`/`_other` plural pairs:
 

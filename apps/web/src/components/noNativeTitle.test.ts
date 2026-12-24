@@ -28,7 +28,7 @@ describe('accessible hints guard', () => {
     expect(files.length).toBeGreaterThan(20)
 
     const offenders: string[] = []
-    const tagPattern = /<([A-Za-z0-9_.]+)\b([^<>]*?)\btitle=/gs
+    const tagPattern = /<([A-Za-z0-9_.]+)\b((?:=>|[^<>])*?)\btitle=/gs
 
     for (const file of files) {
       const source = readFileSync(resolve(COMPONENTS_DIR, file), 'utf8')

@@ -211,4 +211,21 @@ describe('ProvidersSettings', () => {
 
     expect(await screen.findByRole('heading', { name: 'OpenAI' })).toBeDefined()
   })
+
+  it('renders equal-height card containers in the providers grid', async () => {
+    stubFetch(jsonResponse(200, LIST))
+
+    const { container } = render(<ProvidersSettings />)
+
+    await screen.findByRole('heading', { name: 'OpenAI' })
+    const grid = container.querySelector('.voz-providers__grid')
+    expect(grid).not.toBeNull()
+    const panels = grid?.querySelectorAll('.voz-panel') ?? []
+    expect(panels.length).toBe(2)
+    for (const panel of panels) {
+      expect(panel.querySelector('.voz-panel__header')).not.toBeNull()
+      expect(panel.querySelector('.voz-panel__body')).not.toBeNull()
+      expect(panel.querySelector('.voz-field-note')).not.toBeNull()
+    }
+  })
 })

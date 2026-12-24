@@ -8,6 +8,41 @@
 .voz-providers__grid {
   row-gap: $spacing-05;
   padding-inline: 0;
+  align-items: stretch;
+}
+
+.voz-providers__grid > .cds--css-grid-column {
+  display: grid;
+  align-content: stretch;
+  min-inline-size: 0;
+}
+
+.voz-providers__grid > .cds--css-grid-column > .cds--layer-one,
+.voz-providers__grid > .cds--css-grid-column > .cds--layer-two {
+  display: grid;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.voz-providers__grid .voz-panel {
+  box-sizing: border-box;
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.voz-providers__grid .voz-panel__header {
+  align-items: center;
+}
+
+.voz-providers__grid .voz-panel__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.voz-providers__grid .voz-field-note {
+  margin-block-start: auto;
 }
 
 .voz-provider__actions {

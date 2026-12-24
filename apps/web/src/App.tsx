@@ -196,18 +196,38 @@ export function App() {
       return
     }
     prevRouteHashRef.current = routeHash
-    const frame = window.requestAnimationFrame(() => {
+    const focusHeading = (): boolean => {
       const headings = document.querySelectorAll<HTMLHeadingElement>('#main-content h1')
       const active = Array.from(headings).find((node) => node.closest('[hidden]') === null)
-      if (active) {
-        if (!active.hasAttribute('tabindex')) {
-          active.setAttribute('tabindex', '-1')
-        }
-        active.focus()
+      if (!active) {
+        return false
       }
+      if (!active.hasAttribute('tabindex')) {
+        active.setAttribute('tabindex', '-1')
+      }
+      active.focus()
+      return true
+    }
+    let observer: MutationObserver | null = null
+    const frame = window.requestAnimationFrame(() => {
+      if (focusHeading()) {
+        return
+      }
+      const container = document.getElementById('main-content')
+      if (!container) {
+        return
+      }
+      observer = new MutationObserver(() => {
+        if (focusHeading()) {
+          observer?.disconnect()
+          observer = null
+        }
+      })
+      observer.observe(container, { childList: true, subtree: true })
     })
     return () => {
       window.cancelAnimationFrame(frame)
+      observer?.disconnect()
     }
   }, [closed, routeHash])
 
@@ -237,26 +257,27 @@ export function App() {
   }, [closed])
 
   // Retired `#/p/<id>` route: adopt the legacy project as a folder and redirect to `#/f/<id>`.
+  const retiredProjectId = route.name === 'proyecto' ? route.projectId : null
   useEffect(() => {
-    if (route.name !== 'proyecto') {
+    if (retiredProjectId === null) {
       return
     }
     let active = true
-    void adoptProject(route.projectId)
+    void adoptProject(retiredProjectId)
       .then((folder) => {
         if (active) {
-          navigate({ name: 'carpeta', folderId: folder.id })
+          navigate({ name: 'carpeta', folderId: folder.id }, { replace: true })
         }
       })
       .catch(() => {
         if (active) {
-          navigate(HOME)
+          navigate(HOME, { replace: true })
         }
       })
     return () => {
       active = false
     }
-  }, [navigate, route])
+  }, [navigate, retiredProjectId])
 
   const created = useCallback(
     (job: JobView, imported: ImportResult) => {

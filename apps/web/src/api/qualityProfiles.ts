@@ -75,6 +75,7 @@ function isOptionalStringRecord(value: unknown): boolean {
   }
   return (
     isRecord(value) &&
+    !Array.isArray(value) &&
     Object.values(value).every((entry) => typeof entry === 'string')
   )
 }

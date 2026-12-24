@@ -404,7 +404,7 @@ is a nominal decoding window. No WER, DER or broad language quality is inferred.
 
 | Exact compressed archive | Bytes | SHA-256 |
 | --- | --- | --- |
-| `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` | 487,170,055 | `5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf` |
+| `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` | 487,170,055 | `5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf` (2026-10-20 snapshot; upstream asset updated 2026-12-14 to 488,251,891 B, `a2bc5086…e3d1`) |
 | `vits-piper-es_MX-claude-high-int8.tar.bz2` | 21,216,685 | `0f9fc9c07d2e17bdc0f5f33a657addae92085da85704cb86a861e59d32f3bbfa` |
 | `kitten-mini-en-v0_8.tar.bz2` | 67,547,594 | `518f9b130320f690d5b5476df77bde4215fca67773cda16710318e5081234b9d` |
 | `kokoro-int8-multi-lang-v1_0.tar.bz2` | 132,303,094 | `4c3052abaa60943a341f193888cf6abd68787dae6ab8ae5c925a706caa247e4e` |

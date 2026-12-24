@@ -184,7 +184,7 @@ Catalog entry: `src/voz/infrastructure/asr/sherpa_onnx_catalog.py`.
 
 | Model id | Source | Weights license | Redistributed by V | Verification |
 | --- | --- | --- | --- | --- |
-| `parakeet-tdt-0.6b-v3-int8` | `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` (upstream `nvidia/parakeet-tdt-0.6b-v3`, rev `541d1f99c6b0c3cd0b11a95167540bb8edefd82b`; mutable release tag, no independent byte comparison to HF rev) | CC-BY-4.0 | No | Reviewed 2026-10-20; SHA-256 `5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf` (487,170,055 bytes) |
+| `parakeet-tdt-0.6b-v3-int8` | `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` (upstream `nvidia/parakeet-tdt-0.6b-v3`, rev `541d1f99c6b0c3cd0b11a95167540bb8edefd82b`; mutable release tag, no independent byte comparison to HF rev) | CC-BY-4.0 | No | Verified 2026-12-23 against GitHub release metadata (asset updated 2026-12-14); SHA-256 `a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1` (488,251,891 bytes) |
 
 The experimental `nemo_transducer` family can also import custom compatible
 sherpa exports. The original

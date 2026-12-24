@@ -288,6 +288,29 @@ def test_get_models_applies_hardware_recommendation_and_parakeet_highlight() -> 
     assert items[2]["recommended"] is False
     assert items[2]["recommendation_reason"] is None
 
+    # Positive 8188 MiB CUDA path: faster-whisper turbo is recommended.
+    app_8188 = FastAPI()
+    app_8188.include_router(
+        create_models_router(
+            ListModels(
+                _RecCatalog(),
+                Store(),
+                hardware_probe=lambda: HardwareCapabilities(
+                    frozenset({ComputePrecision.FLOAT16}),
+                    frozenset({ComputePrecision.INT8}),
+                    "GPU",
+                    vram_total_mib=8188,
+                ),
+            ),
+            RemoveModel(_RecCatalog(), Store(), Jobs(), Selections()),
+        )
+    )
+    status_8188, body_8188 = asyncio.run(request(app_8188, "GET", "/api/models"))
+    assert status_8188 == 200
+    items_8188 = cast(list[dict[str, object]], body_8188["models"])
+    assert items_8188[0]["recommended"] is True
+    assert items_8188[0]["recommendation_reason"] == "gpu_fast_default"
+
 
 def test_delete_model_frees_bytes() -> None:
     store = Store(TINY)

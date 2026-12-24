@@ -500,7 +500,9 @@ describe('TranscriptionOptionsSelector', () => {
 
       await screen.findByRole('radio', { name: /turbo/i })
       expect(screen.queryByRole('checkbox')).toBeNull()
-      expect(onConsent).toHaveBeenLastCalledWith(true)
+      await waitFor(() => {
+        expect(onConsent).toHaveBeenLastCalledWith(true)
+      })
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 

@@ -71,6 +71,13 @@ describe('catálogo de mensajes', () => {
         expect((es + ' ' + en).toLowerCase(), key).not.toContain(word)
       }
     }
+    for (const locale of LOCALES) {
+      for (const [key, value] of Object.entries(locale.catalog)) {
+        for (const word of forbidden) {
+          expect(value.toLowerCase(), `${locale.code}:${key}`).not.toContain(word)
+        }
+      }
+    }
   })
 })
 
@@ -189,12 +196,43 @@ describe('idioma', () => {
     ).not.toBe(translate('err.project.generic'))
   })
 
-  it('registers French (beta) with fr-FR plurals and translated titles', () => {
-    expect(isLang('fr')).toBe(true)
-    expect(localeOf('fr')).toBe('fr-FR')
-    expect(translateIn('fr', 'app.title')).toBe('V · IA vocale locale')
+  it('registers all 8 beta locales with BCP-47 tags and Intl plural rules', () => {
+    const expected = [
+      ['fr', 'fr-FR'],
+      ['pt', 'pt-BR'],
+      ['ru', 'ru-RU'],
+      ['zh', 'zh-CN'],
+      ['ja', 'ja-JP'],
+      ['ko', 'ko-KR'],
+      ['de', 'de-DE'],
+      ['it', 'it-IT'],
+    ] as const
+    for (const [code, bcp47] of expected) {
+      expect(isLang(code), code).toBe(true)
+      expect(localeOf(code), code).toBe(bcp47)
+      const entry = LOCALES.find((item) => item.code === code)
+      expect(entry && 'beta' in entry ? entry.beta : false, code).toBe(true)
+      expect(translateIn(code, 'app.title').trim(), code).not.toBe('')
+    }
     expect(pluralKey('seg.count', 0, 'fr')).toBe('seg.count_one')
-    expect(pluralKey('seg.count', 1, 'fr')).toBe('seg.count_one')
-    expect(pluralKey('seg.count', 2, 'fr')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 0, 'pt')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 1, 'ru')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 21, 'ru')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 2, 'ru')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'zh')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'ja')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'ko')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'de')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 0, 'de')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'it')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 0, 'it')).toBe('seg.count_other')
+  })
+
+  it('interpolates {n} in speak.counter.words_one for 0 (fr/pt), 21 (ru), and 1 (es/en)', () => {
+    expect(translateIn('es', 'speak.counter.words_one', { n: '1' })).toBe('1 palabra')
+    expect(translateIn('en', 'speak.counter.words_one', { n: '1' })).toBe('1 word')
+    expect(translateIn('fr', 'speak.counter.words_one', { n: '0' })).toMatch(/^0 /)
+    expect(translateIn('pt', 'speak.counter.words_one', { n: '0' })).toMatch(/^0 /)
+    expect(translateIn('ru', 'speak.counter.words_one', { n: '21' })).toMatch(/^21 /)
   })
 })

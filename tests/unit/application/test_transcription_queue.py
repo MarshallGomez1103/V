@@ -423,3 +423,16 @@ def test_cancel_unknown_or_finished_queue_is_typed() -> None:
 
     assert unknown.value.code is QueueFailureCode.NOT_FOUND
     assert finished.value.code is QueueFailureCode.FINISHED
+
+
+def test_queue_defaults_mixed_durations_to_default_and_long_form() -> None:
+    world = World([600_000, 600_001])
+    queue_id = world.start()
+    short_job_id, long_job_id = world.queues.job_ids(queue_id)
+
+    short_sel = world.selections.items[short_job_id]
+    long_sel = world.selections.items[long_job_id]
+    assert short_sel.quality_profile is not None
+    assert long_sel.quality_profile is not None
+    assert short_sel.quality_profile.name == "default"
+    assert long_sel.quality_profile.name == "long_form"

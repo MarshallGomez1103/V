@@ -334,7 +334,7 @@ class RoutingModelStore:
         cancelled: CancelCheck | None = None,
     ) -> object:
         if self._is_sherpa_asr(descriptor):
-            if self._sherpa_asr is None:
+            if self._sherpa_asr is None or not self._sherpa_asr.matches(descriptor):
                 raise ModelInstallationError(
                     ModelInstallationFailureCode.NOT_INSTALLED,
                     "Sherpa ONNX ASR models are not available.",

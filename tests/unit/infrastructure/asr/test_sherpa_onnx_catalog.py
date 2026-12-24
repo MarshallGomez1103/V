@@ -174,3 +174,61 @@ def test_store_rejects_symlink_and_missing_required_role(
     with pytest.raises(ModelInstallationError) as exc_info2:
         store2.install()
     assert exc_info2.value.code is ModelInstallationFailureCode.INVALID_SNAPSHOT
+
+
+def test_store_rejects_unsafe_member_and_duplicate_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    traversal_archive = tmp_path / "trav.tar.bz2"
+    with tarfile.open(traversal_archive, "w:bz2") as bundle:
+        for name, data in _VALID_FILES.items():
+            info = tarfile.TarInfo(name=f"pkg/{name}")
+            info.size = len(data)
+            bundle.addfile(info, io.BytesIO(data))
+        bad = tarfile.TarInfo(name="../evil.txt")
+        bad.size = 3
+        bundle.addfile(bad, io.BytesIO(b"bad"))
+    raw = traversal_archive.read_bytes()
+    artifact = SherpaAsrArtifact(
+        model_id=PARAKEET_MODEL_ID,
+        name=traversal_archive.name,
+        url="https://example.invalid/trav.tar.bz2",
+        size_bytes=len(raw),
+        sha256=hashlib.sha256(raw).hexdigest(),
+        archive_root="pkg",
+        file_roles=_ROLES,
+        license="CC-BY-4.0",
+        license_id="CC-BY-4.0",
+    )
+    store = SherpaAsrModelStore(data_root=tmp_path / "data_trav", artifact=artifact)
+    _stub_fetch(monkeypatch, traversal_archive)
+    with pytest.raises(ModelInstallationError) as exc_info:
+        store.install()
+    assert exc_info.value.code is ModelInstallationFailureCode.INVALID_SNAPSHOT
+
+    dup_archive = tmp_path / "dup.tar.bz2"
+    with tarfile.open(dup_archive, "w:bz2") as bundle:
+        for name, data in _VALID_FILES.items():
+            info = tarfile.TarInfo(name=f"pkg/{name}")
+            info.size = len(data)
+            bundle.addfile(info, io.BytesIO(data))
+        dup = tarfile.TarInfo(name="pkg/tokens.txt")
+        dup.size = 3
+        bundle.addfile(dup, io.BytesIO(b"dup"))
+    raw2 = dup_archive.read_bytes()
+    artifact2 = SherpaAsrArtifact(
+        model_id=PARAKEET_MODEL_ID,
+        name=dup_archive.name,
+        url="https://example.invalid/dup.tar.bz2",
+        size_bytes=len(raw2),
+        sha256=hashlib.sha256(raw2).hexdigest(),
+        archive_root="pkg",
+        file_roles=_ROLES,
+        license="CC-BY-4.0",
+        license_id="CC-BY-4.0",
+    )
+    store2 = SherpaAsrModelStore(data_root=tmp_path / "data_dup", artifact=artifact2)
+    _stub_fetch(monkeypatch, dup_archive)
+    with pytest.raises(ModelInstallationError) as exc_info2:
+        store2.install()
+    assert exc_info2.value.code is ModelInstallationFailureCode.INVALID_SNAPSHOT

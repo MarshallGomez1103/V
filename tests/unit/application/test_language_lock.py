@@ -87,3 +87,37 @@ def test_select_locked_language_waits_for_speech_or_window() -> None:
         )
         is None
     )
+
+
+def test_select_locked_language_window_minus_one_and_clipped_start() -> None:
+    assert (
+        select_locked_language(
+            None,
+            chunk_end_ms=LANGUAGE_LOCK_WINDOW_MS - 1,
+            start_ms=0,
+            detected_language="fr",
+            has_speech=False,
+        )
+        is None
+    )
+    clip_start = 120_000
+    assert (
+        select_locked_language(
+            None,
+            chunk_end_ms=clip_start + LANGUAGE_LOCK_WINDOW_MS - 1,
+            start_ms=clip_start,
+            detected_language="de",
+            has_speech=False,
+        )
+        is None
+    )
+    assert (
+        select_locked_language(
+            None,
+            chunk_end_ms=clip_start + LANGUAGE_LOCK_WINDOW_MS,
+            start_ms=clip_start,
+            detected_language="de",
+            has_speech=False,
+        )
+        == "de"
+    )

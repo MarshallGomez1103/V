@@ -86,8 +86,8 @@ PARAKEET_ARCHIVE = SherpaAsrArtifact(
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
         "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
     ),
-    size_bytes=487_170_055,
-    sha256="5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf",
+    size_bytes=488_251_891,
+    sha256="a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1",
     archive_root="sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
     file_roles={
         "encoder": "encoder.int8.onnx",
@@ -161,6 +161,10 @@ class SherpaAsrModelStore:
             and descriptor.model_id == self._artifact.model_id
         )
 
+    def matches(self, descriptor: ModelDescriptor) -> bool:
+        """Return True when this store owns ``descriptor``."""
+        return self._matches_descriptor(descriptor)
+
     def _manifest_valid(self) -> bool:
         try:
             manifest = json.loads((self._directory / _MANIFEST_NAME).read_text())
@@ -204,7 +208,9 @@ class SherpaAsrModelStore:
             return 0
         freed = 0
         for directory in (self._directory, self._staging):
-            if directory.is_dir() and not directory.is_symlink():
+            if directory.is_symlink():
+                directory.unlink()
+            elif directory.is_dir():
                 freed += sum(
                     item.stat().st_size
                     for item in directory.rglob("*")
@@ -228,6 +234,10 @@ class SherpaAsrModelStore:
                 progress(min(done, total), total)
 
         try:
+            if self._staging.is_symlink():
+                self._staging.unlink()
+            elif self._staging.is_dir():
+                shutil.rmtree(self._staging)
             self._staging.mkdir(mode=0o700, parents=True, exist_ok=True)
             archive = self._fetcher.fetch(self._artifact, report, cancelled)
             sizes = self._extract_archive(archive)
@@ -265,25 +275,32 @@ class SherpaAsrModelStore:
                 for info in bundle.getmembers():
                     parsed = _safe_member_name(info.name)
                     if parsed is None:
-                        continue
+                        raise self._invalid()
                     key = parsed.as_posix()
                     target_name = wanted.get(key)
                     if target_name is None:
+                        if not info.isdir() and not info.isreg():
+                            raise self._invalid()
                         continue
-                    if not info.isreg():
-                        raise self._invalid()
-                    extracted_bytes += info.size
-                    if extracted_bytes > _MAX_EXTRACTED_BYTES:
+                    if not info.isreg() or target_name in sizes or info.size < 0:
                         raise self._invalid()
                     source = bundle.extractfile(info)
                     if source is None:
                         raise self._invalid()
                     dest = self._staging / target_name
-                    with source, dest.open("wb") as output:
-                        shutil.copyfileobj(source, output)
+                    written = 0
+                    with source, dest.open("xb") as output:
+                        while chunk := source.read(65_536):
+                            written += len(chunk)
+                            extracted_bytes += len(chunk)
+                            if extracted_bytes > _MAX_EXTRACTED_BYTES:
+                                raise self._invalid()
+                            output.write(chunk)
                         output.flush()
                         os.fsync(output.fileno())
-                    sizes[target_name] = info.size
+                    if written != info.size:
+                        raise self._invalid()
+                    sizes[target_name] = written
         except ModelInstallationError:
             raise
         except (tarfile.TarError, EOFError, OSError) as error:
@@ -317,7 +334,9 @@ class SherpaAsrModelStore:
             os.fsync(output.fileno())
 
         self._directory.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if self._directory.exists():
+        if self._directory.is_symlink():
+            self._directory.unlink()
+        elif self._directory.exists():
             shutil.rmtree(self._directory)
         os.rename(self._staging, self._directory)
 

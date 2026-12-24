@@ -174,6 +174,7 @@ export function SpeakerTimeline({
                 <span
                   key={block.start_ms}
                   className="voz-tl__block"
+                  role="img"
                   aria-label={
                     lane.name +
                     ' · ' +

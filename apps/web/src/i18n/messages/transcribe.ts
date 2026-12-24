@@ -183,6 +183,11 @@ export const transcribe = {
     'Clases y charlas largas: no arrastra el texto previo, menos reintentos aleatorios y filtra silencios con VAD. Sin medición propia todavía.',
     'Lectures and long talks: does not carry the previous text, fewer random retries and filters silences with VAD. Not measured by V yet.',
   ],
+  'profile.long_form.label': ['Audio largo', 'Long audio'],
+  'profile.long_form.description': [
+    'Grabaciones largas (> 10 min): sin contexto previo, VAD activo, límites contra bucles y penalización de repetición. Sin medición propia todavía.',
+    'Long recordings (> 10 min): no previous context, VAD on, loop limits and repetition penalty. Not measured by V yet.',
+  ],
   'profile.vad.on': ['activado', 'on'],
   'profile.vad.off': ['apagado', 'off'],
   'profile.recommended': [

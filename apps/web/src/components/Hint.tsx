@@ -12,8 +12,8 @@ interface TermProps {
   /** Explicación breve que sale al pasar el ratón o enfocar. */
   definition: MessageKey
   /**
-   * Dentro de controles que no admiten contenido interactivo (opciones de radio, fichas
-   * seleccionables): la definición va en el atributo `title` en lugar de un botón.
+   * Inside controls that do not allow interactive content (radio options, selectable
+   * cards): the definition uses `aria-description` instead of a button.
    */
   plain?: boolean
 }

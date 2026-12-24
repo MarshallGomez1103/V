@@ -18,7 +18,7 @@ export const speak = {
     'Type or paste the text you want to hear here.',
   ],
   'speak.counter': ['{chars} de {max} caracteres', '{chars} of {max} characters'],
-  'speak.counter.words_one': ['1 palabra', '1 word'],
+  'speak.counter.words_one': ['{n} palabra', '{n} word'],
   'speak.counter.words_other': ['{n} palabras', '{n} words'],
   'speak.warn.near': [
     'Te acercas al límite: quedan {left} caracteres.',

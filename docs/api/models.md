@@ -88,6 +88,7 @@ HTTP 200. One entry for every catalog model, installed or not.
 | `requires` | Runtime the model needs in order to be used: `whisper-cli` (whisper.cpp), `diarization` (optional extra with sherpa-onnx), `tts` (the sherpa-onnx runtime for speech synthesis) or `null`. |
 | `runtime_available` | `false` if that runtime is missing: the model is listed but the UI does not offer to install it ("requires the diarization extra"). whisper.cpp is not even listed without `whisper-cli`. |
 | `model_id` | Identifier within the provider; for faster-whisper, the same as in `/api/transcription-options`. |
+| `display_name_code` | Optional stable i18n message key for the model display name (for example `model.name.faster_whisper.tiny`), or `null` for custom/unmapped models. |
 | `source`, `revision` | Pinned provenance: repository commit SHA or, for custom folder/URL imports, a content-derived revision. Catalog release assets use SHA-256 and may have null source/revision. |
 | `capabilities` | Sorted list of capability strings the model declares (vocabulary below). Always present; never empty. |
 | `profile` | `fast` or `quality`; `null` for diarization and speech synthesis. |

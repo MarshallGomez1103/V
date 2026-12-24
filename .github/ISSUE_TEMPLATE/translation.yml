@@ -1,7 +1,7 @@
 name: Translation fix
 description: Report an awkward, inaccurate, or missing UI translation in V.
 title: "[i18n] "
-labels: ["i18n", "documentation"]
+labels: ["documentation"]
 body:
   - type: markdown
     attributes:
@@ -9,8 +9,8 @@ body:
         Thank you for helping improve V's translations. Please do not include
         recordings, transcripts, personal paths, or private data.
 
-        Spanish and English are available on `main` today; community beta
-        locales listed below are planned and added separately.
+        Spanish and English are maintained directly; the community beta locales
+        listed below are machine-drafted and welcome native-speaker fixes.
   - type: dropdown
     id: language
     attributes:
@@ -19,14 +19,14 @@ body:
       options:
         - Spanish (es)
         - English (en)
-        - French (fr · planned beta)
-        - Portuguese (pt · planned beta)
-        - Russian (ru · planned beta)
-        - Chinese (zh · planned beta)
-        - Japanese (ja · planned beta)
-        - Korean (ko · planned beta)
-        - German (de · planned beta)
-        - Italian (it · planned beta)
+        - French (fr · beta)
+        - Portuguese (pt · beta)
+        - Russian (ru · beta)
+        - Chinese (zh · beta)
+        - Japanese (ja · beta)
+        - Korean (ko · beta)
+        - German (de · beta)
+        - Italian (it · beta)
         - Other
     validations:
       required: true
@@ -35,7 +35,7 @@ body:
     attributes:
       label: Screen or message key
       description: Where does the text appear (e.g. Export dialog, navigation, or key in apps/web/src/i18n/)?
-      placeholder: Top navigation / nav.proveedores
+      placeholder: Settings / nav.proveedores
     validations:
       required: true
   - type: textarea

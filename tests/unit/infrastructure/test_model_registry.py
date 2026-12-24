@@ -15,7 +15,7 @@ from voz.application.ports.model_installation import (
     ModelInstallationFailureCode,
     ProgressCallback,
 )
-from voz.domain.entities.model_descriptor import ModelCapability
+from voz.domain.entities.model_descriptor import ModelCapability, ModelDescriptor
 from voz.domain.entities.voice import Voice
 from voz.infrastructure.diarization.models import (
     EMBEDDING_FILE,
@@ -302,6 +302,26 @@ def test_routing_store_without_a_tts_store_reports_tts_as_unavailable(
     assert store.remove(descriptor) == 0
     with pytest.raises(ModelInstallationError) as caught:
         store.download(descriptor, ())
+    assert caught.value.code is ModelInstallationFailureCode.NOT_INSTALLED
+
+
+def test_routing_store_rejects_unknown_sherpa_asr_model_id(tmp_path: Path) -> None:
+    from voz.infrastructure.asr.sherpa_onnx_catalog import SherpaAsrModelStore
+
+    sherpa_store = SherpaAsrModelStore(data_root=tmp_path)
+    store = RoutingModelStore(
+        FileSystemModelStore(data_root=tmp_path, cache_root=tmp_path / "cache"),
+        DiarizationModelStore(data_root=tmp_path),
+        sherpa_asr=sherpa_store,
+    )
+    unknown = ModelDescriptor(
+        provider_id="sherpa-onnx-asr",
+        model_id="unknown-model-id",
+        display_name="Unknown",
+        capabilities=frozenset({ModelCapability.TRANSCRIPTION}),
+    )
+    with pytest.raises(ModelInstallationError) as caught:
+        store.download(unknown, ())
     assert caught.value.code is ModelInstallationFailureCode.NOT_INSTALLED
 
 

@@ -192,10 +192,6 @@ export const models = {
     'Ligero para equipos con poca memoria RAM.',
     'Lightweight for computers with lower RAM.',
   ],
-  'mm.recommended.reason.long_audio_european': [
-    'Recomendado para audios largos en 25 idiomas europeos.',
-    'Recommended for long audio across 25 European languages.',
-  ],
 
   'prov.title': ['Claves de API', 'API keys'],
   'prov.info.title': ['V es local por defecto.', 'V is local by default.'],

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CbXtAM7H.js";import{kt as t}from"./i18n-BB0AwitK.js";var n=(0,e(t()).createContext)({isFluid:!1});export{n as t};
