@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Breadcrumb, BreadcrumbItem, Column, Content, Grid, Theme } from '@carbon/react'
 
 import type { JobView } from './api/jobs'
@@ -9,13 +9,15 @@ import { HealthStatus } from './components/HealthStatus'
 import { OrganizedLibrary } from './components/OrganizedLibrary'
 import type { ImportResult } from './components/NewProjectCard'
 import { ServerBanner } from './components/ServerBanner'
+import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { useLibrary } from './hooks/useLibrary'
 import { useRecordingFolder } from './hooks/useRecordingFolder'
 import { useRoute } from './hooks/useRoute'
 import { useServerStatus } from './hooks/useServerStatus'
 import { useI18n } from './i18n/i18n'
 import type { MessageKey } from './i18n/messages'
-import { HOME, type Route } from './lib/navigation'
+import { HOME, routeToHash, type Route } from './lib/navigation'
+import { isEditableTarget } from './lib/shortcuts'
 import type { TrimRange } from './lib/trimRange'
 import { useAppearance } from './theme/appearance'
 import './App.scss'
@@ -61,6 +63,30 @@ const PAGE_KEYS: Record<PageName, { title: MessageKey; description: MessageKey }
   papelera: { title: 'page.papelera.title', description: 'page.papelera.description' },
 }
 
+function routeTitleKey(route: Route): MessageKey {
+  switch (route.name) {
+    case 'home':
+    case 'carpeta':
+      return 'page.inicio.title'
+    case 'nueva':
+      return 'page.transcribir.title'
+    case 'trabajo':
+      return 'page.trabajo.title'
+    case 'proyecto':
+      return 'page.proyecto.title'
+    case 'vivo':
+      return 'page.vivo.title'
+    case 'speak':
+      return 'page.speak.title'
+    case 'modelos':
+      return 'page.modelos.title'
+    case 'proveedores':
+      return 'page.proveedores.title'
+    case 'papelera':
+      return 'page.papelera.title'
+  }
+}
+
 /** Header of the transcribe screen for a recording already in the library: the way back and its name. */
 function RecordingHeader({ imported }: { imported: ImportResult }) {
   const { t } = useI18n()
@@ -74,7 +100,7 @@ function RecordingHeader({ imported }: { imported: ImportResult }) {
         )}
         <BreadcrumbItem isCurrentPage>{imported.media.filename}</BreadcrumbItem>
       </Breadcrumb>
-      <h1 className="voz-page__title voz-page__title--wrap">{t('page.transcribir.one', { name: imported.media.filename })}</h1>
+      <h1 tabIndex={-1} className="voz-page__title voz-page__title--wrap">{t('page.transcribir.one', { name: imported.media.filename })}</h1>
       <p className="voz-page__description">{t('page.transcribir.one.description')}</p>
     </header>
   )
@@ -85,7 +111,7 @@ function PageHeader({ page }: { page: PageName }) {
   const keys = PAGE_KEYS[page]
   return (
     <header className="voz-page__header">
-      <h1 className="voz-page__title">{t(keys.title)}</h1>
+      <h1 tabIndex={-1} className="voz-page__title">{t(keys.title)}</h1>
       <p className="voz-page__description">{t(keys.description)}</p>
     </header>
   )
@@ -95,6 +121,7 @@ export function App() {
   const { t } = useI18n()
   const { resolved, accent } = useAppearance()
   const [closed, setClosed] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const server = useServerStatus(!closed)
   const library = useLibrary()
   const [organizingUpload, setOrganizingUpload] = useState(false)
@@ -159,9 +186,59 @@ export function App() {
     }
   }, [homeActive, reloadLibrary])
 
+  const routeHash = routeToHash(route)
+  const prevRouteHashRef = useRef(routeHash)
+
   useEffect(() => {
-    document.title = closed ? t('closed.doc') : t('app.title')
-  }, [closed, t])
+    document.title = closed ? t('closed.doc') : `${t(routeTitleKey(route))} · ${t('app.name')}`
+  }, [closed, route, t])
+
+  // Move focus to the active route's h1 on navigation (never on initial mount).
+  useEffect(() => {
+    if (closed || routeHash === prevRouteHashRef.current) {
+      prevRouteHashRef.current = routeHash
+      return
+    }
+    prevRouteHashRef.current = routeHash
+    const frame = window.requestAnimationFrame(() => {
+      const headings = document.querySelectorAll<HTMLHeadingElement>('#main-content h1')
+      const active = Array.from(headings).find((node) => node.closest('[hidden]') === null)
+      if (active) {
+        if (!active.hasAttribute('tabindex')) {
+          active.setAttribute('tabindex', '-1')
+        }
+        active.focus()
+      }
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+    }
+  }, [closed, routeHash])
+
+  useEffect(() => {
+    if (closed) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isEditableTarget(event.target)
+      ) {
+        return
+      }
+      if (event.key === '?') {
+        event.preventDefault()
+        setShortcutsOpen((open) => !open)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [closed])
 
   const created = useCallback(
     (job: JobView, imported: ImportResult) => {
@@ -382,6 +459,12 @@ export function App() {
           </Grid>
         </div>
       </Content>
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        onClose={() => {
+          setShortcutsOpen(false)
+        }}
+      />
     </Theme>
   )
 }

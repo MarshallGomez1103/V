@@ -1,0 +1,55 @@
+@use '../styles/carbon' as *;
+
+.voz-shortcuts__desc {
+  @include type-style('body-compact-01');
+
+  margin: 0 0 $spacing-05;
+  color: $text-secondary;
+}
+
+.voz-shortcuts__list {
+  display: grid;
+  gap: $spacing-04;
+  margin: 0;
+}
+
+.voz-shortcuts__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-05;
+  padding-block-end: $spacing-03;
+  border-block-end: 1px solid $border-subtle-01;
+}
+
+.voz-shortcuts__row:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.voz-shortcuts__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-02;
+  flex-shrink: 0;
+}
+
+.voz-shortcuts__kbd {
+  @include type-style('code-01');
+
+  display: inline-block;
+  min-inline-size: 1.75rem;
+  padding: $spacing-01 $spacing-03;
+  text-align: center;
+  border: 1px solid $border-strong-01;
+  background: $layer-02;
+  color: $text-primary;
+}
+
+.voz-shortcuts__label {
+  @include type-style('body-compact-01');
+
+  margin: 0;
+  color: $text-primary;
+  text-align: end;
+}

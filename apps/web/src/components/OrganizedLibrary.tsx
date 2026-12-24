@@ -436,6 +436,7 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
   return (
     <div {...dropProps} className={dragging ? 'voz-organized__area voz-organized__area--drag' : 'voz-organized__area'}>
       {dragging && activeFolder ? <p className="voz-organized__drop-hint" aria-hidden="true">{t('organized.drop.hint', { name: activeFolder.name })}</p> : null}
+      {!snapshot && folderId !== null ? <h1 tabIndex={-1} className="voz-page__title">{t('page.inicio.title')}</h1> : null}
       {!snapshot && !error ? <Busy description={t('lib.loading')} /> : null}
       {!snapshot && error ? errorNotice(true) : null}
 
@@ -498,12 +499,17 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
               ? <BreadcrumbItem key={item.id} isCurrentPage>{item.name}</BreadcrumbItem>
               : <BreadcrumbItem key={item.id} href={'#/f/' + encodeURIComponent(item.id)} onClick={(event) => { event.preventDefault(); changeFolder(item.id) }}>{item.name}</BreadcrumbItem>) : null}
           </Breadcrumb>
-          {missingFolder ? <Notice kind="warning" title={translateCode('organized.error.', 'folder_not_found', 'organized.error.generic')} action={{ label: t('work.crumb.home'), onClick: () => { changeFolder(null) } }} /> : null}
+          {missingFolder ? (
+            <>
+              <h1 tabIndex={-1} className="voz-page__title">{t('page.inicio.title')}</h1>
+              <Notice kind="warning" title={translateCode('organized.error.', 'folder_not_found', 'organized.error.generic')} action={{ label: t('work.crumb.home'), onClick: () => { changeFolder(null) } }} />
+            </>
+          ) : null}
           {activeFolder ? (
             <>
               <header className="voz-organized__header">
                 <div className="voz-organized__header-text">
-                  <h1 className="voz-page__title">{activeFolder.name}</h1>
+                  <h1 tabIndex={-1} className="voz-page__title">{activeFolder.name}</h1>
                   <p className="voz-page__description">
                     {tn('organized.folder.count', visible.length) + (visible.length > 0 ? ' · ' + tn('organized.folder.done', doneCount(visible)) : '')}
                   </p>

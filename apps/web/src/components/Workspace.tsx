@@ -281,6 +281,7 @@ export function Workspace({
     return (
       <Grid narrow className="voz-grid">
         <Column sm={4} md={8} lg={16}>
+          <h1 tabIndex={-1} className="voz-page__title">{t('page.trabajo.title')}</h1>
           {events.error !== null ? (
             <>
               <Notice
@@ -316,6 +317,7 @@ export function Workspace({
     return (
       <Grid narrow className="voz-grid">
         <Column sm={4} md={8} lg={16}>
+          <h1 tabIndex={-1} className="voz-page__title">{t('page.trabajo.title')}</h1>
           {library.phase === 'ready' ? (
             <Notice
               kind="error"
@@ -366,6 +368,9 @@ export function Workspace({
             <BreadcrumbItem isCurrentPage>{imported.media.filename}</BreadcrumbItem>
           </Breadcrumb>
         </div>
+        <h1 tabIndex={-1} className="voz-page__title voz-page__title--wrap">
+          {imported.media.filename}
+        </h1>
         <JobScreen
           job={job}
           error={events.error}
