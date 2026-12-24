@@ -30,7 +30,11 @@ from voz.application.ports.transcription_job_selection import (
     JobWithSelectionWriter,
     TranscriptionJobSelectionRepository,
 )
-from voz.application.quality_profiles import DEFAULT_PROFILE_NAME, get_profile
+from voz.application.quality_profiles import (
+    DEFAULT_PROFILE_NAME,
+    LONG_FORM_PROFILE_NAME,
+    get_profile,
+)
 from voz.application.resource_requirements import find_shortfall
 from voz.domain.entities.media_asset import MediaAsset
 from voz.domain.entities.model_descriptor import ModelDescriptor
@@ -61,6 +65,14 @@ class CreateJobFailureCode(StrEnum):
 
 MAX_PROMPT_CHARS = 600
 MIN_CLIP_MS = 1_000
+LONG_FORM_DURATION_THRESHOLD_MS = 10 * 60 * 1_000
+
+
+def default_profile_for_duration(duration_ms: int | None) -> str:
+    """Default profile name: ``long_form`` above 10 min, otherwise ``default``."""
+    if duration_ms is not None and duration_ms > LONG_FORM_DURATION_THRESHOLD_MS:
+        return LONG_FORM_PROFILE_NAME
+    return DEFAULT_PROFILE_NAME
 
 
 class CreateJobError(RuntimeError):
@@ -173,12 +185,16 @@ class CreateTranscriptionJob:
                 "The media asset does not exist in this project.",
             )
         _check_clip(clip, media_asset)
+        effective_duration_ms = (
+            clip.end_ms - clip.start_ms if clip is not None else media_asset.duration_ms
+        )
         prepared = self.prepare(
             project_id=project_id,
             option_id=option_id,
             profile=profile,
             prompt=prompt,
             cloud_consent=cloud_consent,
+            effective_duration_ms=effective_duration_ms,
         )
         # CANCELLING is unfinished: the worker may still hold the engine and files.
         if any(
@@ -221,6 +237,7 @@ class CreateTranscriptionJob:
         profile: str | None,
         prompt: str | None,
         cloud_consent: bool,
+        effective_duration_ms: int | None = None,
     ) -> PreparedJob:
         """Validate the options a request shares; nothing is persisted."""
         prompt = (prompt or "").strip() or None
@@ -229,7 +246,12 @@ class CreateTranscriptionJob:
                 CreateJobFailureCode.PROMPT_INVALID,
                 f"The style prompt can have at most {MAX_PROMPT_CHARS} characters.",
             )
-        quality_profile = get_profile(profile or DEFAULT_PROFILE_NAME)
+        selected_name = (
+            default_profile_for_duration(effective_duration_ms)
+            if profile is None
+            else profile
+        )
+        quality_profile = get_profile(selected_name)
         if quality_profile is None:
             raise CreateJobError(
                 CreateJobFailureCode.QUALITY_PROFILE_UNKNOWN,

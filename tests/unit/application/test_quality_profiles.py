@@ -5,6 +5,7 @@ from __future__ import annotations
 from voz.application.quality_profiles import (
     ACADEMIC_PROFILE,
     DEFAULT_PROFILE,
+    LONG_FORM_PROFILE,
     MEASUREMENTS,
     PROFILES,
     ProfileMeasurement,
@@ -16,8 +17,9 @@ from voz.application.quality_profiles import (
 def test_catalog_has_unique_named_profiles() -> None:
     names = [entry.profile.name for entry in PROFILES]
 
-    assert names == ["default", "academic"]
+    assert names == ["default", "academic", "long_form"]
     assert get_profile("academic") is ACADEMIC_PROFILE
+    assert get_profile("long_form") is LONG_FORM_PROFILE
     assert get_profile("nope") is None
 
 
@@ -34,6 +36,18 @@ def test_academic_profile_differs_where_documented() -> None:
     assert len(ACADEMIC_PROFILE.temperature) < len(DEFAULT_PROFILE.temperature)
 
 
+def test_long_form_profile_disables_conditioning_and_sets_anti_loop_knobs() -> None:
+    assert LONG_FORM_PROFILE.name == "long_form"
+    assert LONG_FORM_PROFILE.version == 1
+    assert LONG_FORM_PROFILE.condition_on_previous_text is False
+    assert LONG_FORM_PROFILE.vad is not None
+    assert LONG_FORM_PROFILE.temperature == (0.0, 0.2, 0.4)
+    assert LONG_FORM_PROFILE.compression_ratio_threshold == 2.4
+    assert LONG_FORM_PROFILE.log_prob_threshold == -1.0
+    assert LONG_FORM_PROFILE.hallucination_silence_threshold == 2.0
+    assert LONG_FORM_PROFILE.repetition_penalty == 1.1
+
+
 def test_spanish_is_measured_and_regional_tags_map_to_it() -> None:
     for tag in ("es", "ES", "es-CO", "es_MX"):
         recommendation = recommend_profile(tag)
@@ -43,7 +57,7 @@ def test_spanish_is_measured_and_regional_tags_map_to_it() -> None:
         assert recommendation.profile == "default"
         assert recommendation.synthetic is True
         assert "docs/benchmarks.md" in recommendation.evidence
-        assert recommendation.unmeasured_profiles == ("academic",)
+        assert recommendation.unmeasured_profiles == ("academic", "long_form")
 
 
 def test_no_measurement_means_no_recommendation() -> None:
@@ -53,7 +67,11 @@ def test_no_measurement_means_no_recommendation() -> None:
         assert recommendation.measured is False
         assert recommendation.profile is None
         assert "sin medición" in recommendation.evidence
-        assert recommendation.unmeasured_profiles == ("default", "academic")
+        assert recommendation.unmeasured_profiles == (
+            "default",
+            "academic",
+            "long_form",
+        )
 
 
 def test_lowest_measured_wer_wins() -> None:
@@ -66,7 +84,7 @@ def test_lowest_measured_wer_wins() -> None:
     best = recommend_profile("en", rows)
 
     assert (best.profile, best.evidence, best.synthetic) == ("academic", "b", False)
-    assert best.unmeasured_profiles == ()
+    assert best.unmeasured_profiles == ("long_form",)
 
 
 def test_shipped_measurements_only_name_known_profiles() -> None:

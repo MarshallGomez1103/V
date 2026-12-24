@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from voz.domain.entities.quality_profile import QualityProfile, VadSettings
 
 DEFAULT_PROFILE_NAME = "default"
+LONG_FORM_PROFILE_NAME = "long_form"
 
 # Faster Whisper's own defaults, so a job on this profile behaves exactly like
 # one created before profiles existed (and like `voz bench`).
@@ -43,6 +44,27 @@ ACADEMIC_PROFILE = QualityProfile(
     ),
 )
 
+# Long recordings (> 10 min): disables previous-text conditioning, enables
+# Silero VAD, narrows temperature fallbacks, and adds explicit anti-loop limits.
+LONG_FORM_PROFILE = QualityProfile(
+    name=LONG_FORM_PROFILE_NAME,
+    version=1,
+    beam_size=5,
+    temperature=(0.0, 0.2, 0.4),
+    condition_on_previous_text=False,
+    no_speech_threshold=0.6,
+    vad=VadSettings(
+        threshold=0.5,
+        min_speech_duration_ms=250,
+        min_silence_duration_ms=1000,
+        speech_pad_ms=400,
+    ),
+    compression_ratio_threshold=2.4,
+    log_prob_threshold=-1.0,
+    hallucination_silence_threshold=2.0,
+    repetition_penalty=1.1,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class ProfileEntry:
@@ -62,6 +84,12 @@ PROFILES: tuple[ProfileEntry, ...] = (
         "Académico",
         "Clases y charlas largas: no arrastra el texto previo, menos reintentos "
         "aleatorios y filtra silencios con VAD. Sin medición propia todavía.",
+    ),
+    ProfileEntry(
+        LONG_FORM_PROFILE,
+        "Audio largo",
+        "Grabaciones largas (> 10 min): sin contexto previo, VAD activo, límites "
+        "contra bucles y penalización de repetición. Sin medición propia todavía.",
     ),
 )
 
@@ -160,6 +188,8 @@ __all__ = [
     "ACADEMIC_PROFILE",
     "DEFAULT_PROFILE",
     "DEFAULT_PROFILE_NAME",
+    "LONG_FORM_PROFILE",
+    "LONG_FORM_PROFILE_NAME",
     "MEASUREMENTS",
     "PROFILES",
     "ProfileEntry",

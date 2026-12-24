@@ -159,7 +159,7 @@ def test_quality_profiles_lists_parameters_and_a_measured_recommendation(
     assert status == 200
     assert body["default"] == "default"
     profiles = cast(list[dict[str, object]], body["profiles"])
-    assert [p["name"] for p in profiles] == ["default", "academic"]
+    assert [p["name"] for p in profiles] == ["default", "academic", "long_form"]
     academic = cast(dict[str, object], profiles[1]["parameters"])
     assert academic["condition_on_previous_text"] is False
     assert academic["vad"] is not None
