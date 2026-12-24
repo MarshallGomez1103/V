@@ -158,9 +158,17 @@ describe('TranscriptionOptionsSelector', () => {
     expect(ready).toHaveProperty('checked', true)
     expect(screen.getByText('Recomendado')).toBeDefined()
     expect(ready.closest('.cds--radio-tile__wrapper')?.textContent).toContain('Perfil: Rápido')
-    expect(screen.getByTitle(/prioriza la velocidad/i)).toBeDefined()
+    expect(
+      Array.from(document.querySelectorAll('[aria-description]')).some((el) =>
+        /prioriza la velocidad/i.test(el.getAttribute('aria-description') ?? ''),
+      ),
+    ).toBe(true)
     expect(ready.closest('.cds--radio-tile__wrapper')?.textContent).toContain('Selección inicial: GPU (CUDA) · float16')
-    expect(screen.getByTitle(/tarjeta gráfica nvidia/i)).toBeDefined()
+    expect(
+      Array.from(document.querySelectorAll('[aria-description]')).some((el) =>
+        /tarjeta gráfica nvidia/i.test(el.getAttribute('aria-description') ?? ''),
+      ),
+    ).toBe(true)
 
     // La opción no disponible no es elegible: va en la lista plegada con su motivo.
     expect(screen.queryByRole('radio', { name: /large-v3/i })).toBeNull()

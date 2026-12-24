@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Button, Select, SelectItem, Tag } from '@carbon/react'
+import { Button, Select, SelectItem, Tag, Tooltip } from '@carbon/react'
 import { WarningAltFilled } from '@carbon/icons-react'
 
 import type { TranscriptSegment } from '../api/jobs'
@@ -66,18 +66,17 @@ export function ReviewQueue({ segments, onSelect }: ReviewQueueProps) {
       className="voz-review"
       actions={
         count > 0 && current ? (
-          <span role="status">
-          <Button
-            kind="tertiary"
-            size="sm"
-            title={t('review.goCount')}
-            onClick={() => {
-              onSelect(current)
-            }}
-          >
-            {tn('review.count', count)}
-          </Button>
-          </span>
+          <Tooltip description={t('review.goCount')} align="bottom-end">
+            <Button
+              kind="tertiary"
+              size="sm"
+              onClick={() => {
+                onSelect(current)
+              }}
+            >
+              <span role="status">{tn('review.count', count)}</span>
+            </Button>
+          </Tooltip>
         ) : (
           <span role="status">
             <Tag type="green" size="md">
@@ -107,23 +106,24 @@ export function ReviewQueue({ segments, onSelect }: ReviewQueueProps) {
           </Select>
 
           {current ? (
-            <button
-              type="button"
-              className="voz-review__current"
-              title={t('review.go')}
-              onClick={() => {
-                onSelect(current)
-              }}
-            >
-              <span className="voz-review__flags">
-                <WarningAltFilled size={16} aria-hidden="true" />
-                {current.quality.flags.map((flag) => flagLabel(flag, t)).join(' · ')}
+            <Tooltip description={t('review.go')} align="top">
+              <button
+                type="button"
+                className="voz-review__current"
+                onClick={() => {
+                  onSelect(current)
+                }}
+              >
+                <span className="voz-review__flags">
+                  <WarningAltFilled size={16} aria-hidden="true" />
+                  {current.quality.flags.map((flag) => flagLabel(flag, t)).join(' · ')}
               </span>
               <span className="voz-review__time">
                 {formatStamp(current.start_ms) + ' → ' + formatStamp(current.end_ms)}
               </span>
               <span className="voz-review__text">{current.text}</span>
-            </button>
+              </button>
+            </Tooltip>
           ) : (
             <p className="voz-field-note">{t('review.allDone')}</p>
           )}

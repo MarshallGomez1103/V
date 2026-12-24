@@ -188,7 +188,7 @@ describe('SpeakerTimeline', () => {
         onSeek={() => undefined}
       />,
     )
-    expect(within(track(/^Ana/)).queryAllByTitle(/Ana/).length).toBeGreaterThan(0)
+    expect(within(track(/^Ana/)).getAllByLabelText(/Ana/).length).toBeGreaterThan(0)
 
     rerender(
       <SpeakerTimeline

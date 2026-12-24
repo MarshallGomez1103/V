@@ -23,7 +23,7 @@ export function Term({ children, definition, plain = false }: TermProps) {
   const { t } = useI18n()
   if (plain) {
     return (
-      <span className="voz-term" title={t(definition)}>
+      <span className="voz-term" aria-description={t(definition)}>
         {children}
       </span>
     )

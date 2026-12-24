@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Button, InlineLoading, Select, SelectItem, Tag } from '@carbon/react'
+import { Button, InlineLoading, Select, SelectItem, Tag, Tooltip } from '@carbon/react'
 
 import {
   listPolicies,
@@ -185,16 +185,17 @@ export function VerificationPanel({ transcriptId, onSelect }: VerificationPanelP
                       {start === null ? (
                         <div className="voz-verify__item">{body}</div>
                       ) : (
-                        <button
-                          type="button"
-                          className="voz-verify__item"
-                          title={t('ver.go')}
-                          onClick={() => {
-                            onSelect(finding.segment_ids[0] ?? null, start)
-                          }}
-                        >
-                          {body}
-                        </button>
+                        <Tooltip description={t('ver.go')} align="top">
+                          <button
+                            type="button"
+                            className="voz-verify__item"
+                            onClick={() => {
+                              onSelect(finding.segment_ids[0] ?? null, start)
+                            }}
+                          >
+                            {body}
+                          </button>
+                        </Tooltip>
                       )}
                     </li>
                   )

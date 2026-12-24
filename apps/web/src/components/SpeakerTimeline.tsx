@@ -5,6 +5,8 @@ import {
   type MouseEvent,
 } from 'react'
 
+import { Tooltip } from '@carbon/react'
+
 import type { TranscriptSegment } from '../api/jobs'
 import type { Speaker } from '../api/speakers'
 import { useI18n } from '../i18n/i18n'
@@ -143,14 +145,16 @@ export function SpeakerTimeline({
               (selectedId === null ? '' : lane.id === selectedId ? ' is-selected' : ' is-dim')
             }
           >
-            <span className="voz-tl__name" title={lane.name}>
-              <span
-                className="voz-tl__chip"
-                aria-hidden="true"
-                style={lane.color ? { backgroundColor: lane.color } : undefined}
-              />
-              <span className="voz-tl__label">{lane.name}</span>
-            </span>
+            <Tooltip description={lane.name} align="right">
+              <span className="voz-tl__name">
+                <span
+                  className="voz-tl__chip"
+                  aria-hidden="true"
+                  style={lane.color ? { backgroundColor: lane.color } : undefined}
+                />
+                <span className="voz-tl__label">{lane.name}</span>
+              </span>
+            </Tooltip>
             <div
               className="voz-tl__track"
               role="button"
@@ -170,7 +174,7 @@ export function SpeakerTimeline({
                 <span
                   key={block.start_ms}
                   className="voz-tl__block"
-                  title={
+                  aria-label={
                     lane.name +
                     ' · ' +
                     formatSeconds(block.start_ms / 1000) +

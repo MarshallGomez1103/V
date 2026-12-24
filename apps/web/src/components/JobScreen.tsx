@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Button, ProgressBar } from '@carbon/react'
+import { Button, ProgressBar, Tooltip } from '@carbon/react'
 import { Checkmark, ErrorFilled, StopFilledAlt } from '@carbon/icons-react'
 
 import {
@@ -269,20 +269,23 @@ export function JobScreen({ job, loading, error, onCancel, onAdjust, mediaDurati
 
   const say = sentence(job, t)
   const actions = processing ? (
-    <Button
-      kind="danger--tertiary"
-      size="sm"
-      renderIcon={StopFilledAlt}
-      onClick={onCancel}
-      title={t('job.cancel.why')}
-      disabled={cancelling || onCancel === undefined}
-    >
-      {t('job.cancel')}
-    </Button>
+    <Tooltip description={t('job.cancel.why')} align="bottom-end">
+      <Button
+        kind="danger--tertiary"
+        size="sm"
+        renderIcon={StopFilledAlt}
+        onClick={onCancel}
+        disabled={cancelling || onCancel === undefined}
+      >
+        {t('job.cancel')}
+      </Button>
+    </Tooltip>
   ) : (failed || cancelled || completed) && onAdjust ? (
-    <Button kind="tertiary" size="sm" onClick={onAdjust} title={t('job.adjust.why')}>
-      {t('job.adjust')}
-    </Button>
+    <Tooltip description={t('job.adjust.why')} align="bottom-end">
+      <Button kind="tertiary" size="sm" onClick={onAdjust}>
+        {t('job.adjust')}
+      </Button>
+    </Tooltip>
   ) : null
 
   return (

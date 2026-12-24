@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Button } from '@carbon/react'
+import { Button, Tooltip } from '@carbon/react'
 
 import type { JobView } from '../api/jobs'
 import { useI18n } from '../i18n/i18n'
@@ -92,9 +92,9 @@ export function PropertiesPanel({ imported, folderName = null, job, tools, onAdj
             </Row>
             {prompt !== null ? (
               <Row label={t('props.prompt')}>
-                <span className="voz-props__prompt" title={prompt}>
-                  {prompt}
-                </span>
+                <Tooltip description={prompt} align="top">
+                  <span className="voz-props__prompt">{prompt}</span>
+                </Tooltip>
               </Row>
             ) : null}
             {selection.glossary && selection.glossary.length > 0 ? (
@@ -109,9 +109,11 @@ export function PropertiesPanel({ imported, folderName = null, job, tools, onAdj
         <div className="voz-props__actions">
           {tools}
           {onAdjust ? (
-            <Button kind="ghost" size="md" onClick={onAdjust} title={t('job.adjust.why')}>
-              {t('job.adjust')}
-            </Button>
+            <Tooltip description={t('job.adjust.why')} align="top">
+              <Button kind="ghost" size="md" onClick={onAdjust}>
+                {t('job.adjust')}
+              </Button>
+            </Tooltip>
           ) : null}
         </div>
       ) : null}
