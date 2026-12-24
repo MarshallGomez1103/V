@@ -27,10 +27,11 @@ The body is the UTF-8 document. Headers:
 - `Content-Disposition: attachment; filename="<ascii>"`. If the name contains
   non-ASCII characters, `filename*=UTF-8''<percent-encoded>` (RFC 5987) is added
   and `filename` stays as the ASCII equivalent (without diacritics).
-- Base name: the project name (or, if missing, the imported file's name without
-  extension), sanitized by `safe_export_filename`: last component only, no
-  separators, `..`, control characters or Windows reserved names, at most 100
-  characters, fallback `transcript`. It never contains host paths.
+- Base name: the imported audio file's name without extension (or, if missing
+  or empty, the project name), sanitized by `safe_export_filename`: last
+  component only, no separators, `..`, control characters or Windows reserved
+  names, at most 100 characters, fallback `transcript`. It never contains host
+  paths.
 - `X-Content-Type-Options: nosniff`.
 
 ## The `json` format
@@ -76,15 +77,18 @@ response. The format is validated before the database is queried.
 
 ## Several transcripts in one zip
 
-`GET /api/transcripts/export.zip?ids=<id>&ids=<id>&format=txt&timestamps=false&group_by_speaker=false`
+`GET /api/transcripts/export.zip?ids=<id>&ids=<id>&format=txt&timestamps=false&group_by_speaker=false&folder=<name>&lang=<lang>`
 
 Takes the same `format`, `timestamps` and `group_by_speaker` options and applies
-them to every transcript. The body is a zip archive (`Content-Type:
-application/zip`, `Content-Disposition: attachment; filename="transcripciones.zip"`)
-with one entry per transcript, in the order of `ids`. A repeated id is exported
-once. Entry names are the same safe names as a single export; when two would
-collide, the later ones become `name (2).txt`, `name (3).txt` and so on, so no
-entry can leave the archive's root. A missing transcript fails the whole request.
+them to every transcript. Optional `folder` and `lang` name the zip archive
+`<folder>-<format>.zip`, or fall back to a localized name
+(`transcripciones-<format>.zip` for Spanish/default, `transcripts-<format>.zip`
+for English). Non-ASCII names include RFC 5987 `filename*=UTF-8''...`. The body
+is a zip archive (`Content-Type: application/zip`) with one entry per transcript,
+in the order of `ids`. A repeated id is exported once. Entry names are the same
+safe names as a single export; when two would collide, the later ones become
+`name (2).txt`, `name (3).txt` and so on, so no entry can leave the archive's
+root. A missing transcript fails the whole request.
 
 | Status | `code` | When |
 | --- | --- | --- |

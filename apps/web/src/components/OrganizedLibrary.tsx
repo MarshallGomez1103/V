@@ -619,7 +619,11 @@ export function OrganizedLibrary({ active = true, onOpenJob, onOpenProject, init
       ) : null}
       {exportIds !== null ? (
         <Suspense fallback={<Busy description={t('common.loading')} />}>
-          <ExportModal transcriptIds={exportIds} onClose={() => { setExportIds(null) }} />
+          <ExportModal
+            transcriptIds={exportIds}
+            folderName={activeFolder?.name ?? null}
+            onClose={() => { setExportIds(null) }}
+          />
         </Suspense>
       ) : null}
     </div>

@@ -50,14 +50,21 @@ class Response:
 
 
 class Harness:
-    def __init__(self, engine: Engine, project_name: str) -> None:
-        project = Project(project_name, created_at=NOW)
-        SqliteProjectRepository(engine).add(project)
-        asset = MediaAsset(project.id, "a" * 64, "clase.wav", 10, duration_ms=5_000)
+    def __init__(
+        self, engine: Engine, project_name: str, display_name: str = "clase.wav"
+    ) -> None:
+        self.engine = engine
+        self.project = Project(project_name, created_at=NOW)
+        SqliteProjectRepository(engine).add(self.project)
+        asset = MediaAsset(
+            self.project.id, "a" * 64, display_name, 10, duration_ms=5_000
+        )
         SqliteMediaAssetRepository(engine).add(asset)
-        transcript = Transcript(project.id, asset.id, language="es", created_at=NOW)
+        transcript = Transcript(
+            self.project.id, asset.id, language="es", created_at=NOW
+        )
         SqliteTranscriptRepository(engine).add(transcript)
-        speaker = Speaker(project.id, "Ana", "#112233")
+        speaker = Speaker(self.project.id, "Ana", "#112233")
         SqliteSpeakerRepository(engine).add(speaker)
         segments = SqliteSegmentRepository(engine)
         segments.add(Segment(transcript.id, 0, 1_000, "Hola", speaker_id=speaker.id))
@@ -145,7 +152,7 @@ def test_export_formats_return_attachment_with_content_type(
     assert response.headers["content-type"] == media_type
     assert (
         response.headers["content-disposition"]
-        == f'attachment; filename="Clase 1.{extension}"'
+        == f'attachment; filename="clase.{extension}"'
     )
     assert response.headers["x-content-type-options"] == "nosniff"
     assert needle in response.body.decode("utf-8")
@@ -163,8 +170,10 @@ def test_export_options_change_the_document(engine: Engine) -> None:
     assert grouped.body.decode() == "Ana:\nHola\n\nSin speaker:\nsin dueño\n"
 
 
-def test_export_unicode_project_name_adds_rfc5987_filename(engine: Engine) -> None:
-    response = Harness(engine, "Reunión ñandú").get(query="format=txt")
+def test_export_unicode_audio_name_adds_rfc5987_filename(engine: Engine) -> None:
+    response = Harness(engine, "Carpeta", display_name="Reunión ñandú.wav").get(
+        query="format=txt"
+    )
 
     assert response.headers["content-disposition"] == (
         'attachment; filename="Reunion nandu.txt"; '
@@ -173,7 +182,9 @@ def test_export_unicode_project_name_adds_rfc5987_filename(engine: Engine) -> No
 
 
 def test_export_filename_never_carries_paths(engine: Engine) -> None:
-    response = Harness(engine, "../../etc/passwd").get(query="format=txt")
+    response = Harness(engine, "../../etc/passwd", display_name=".wav").get(
+        query="format=txt"
+    )
 
     disposition = response.headers["content-disposition"]
     assert disposition == 'attachment; filename="passwd.txt"'
@@ -222,12 +233,72 @@ def test_bundle_zips_every_transcript_with_unique_names(engine: Engine) -> None:
     response = _bundle(first, query)
     assert response.status == 200
     assert response.headers["content-type"] == "application/zip"
-    assert 'filename="transcripciones.zip"' in response.headers["content-disposition"]
+    assert (
+        'filename="transcripciones-txt.zip"' in response.headers["content-disposition"]
+    )
     with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
         names = archive.namelist()
-        assert names == ["Clase.txt", "Clase (2).txt"]
-        assert "Hola" in archive.read("Clase (2).txt").decode("utf-8")
+        assert names == ["clase.txt", "clase (2).txt"]
+        assert "Hola" in archive.read("clase (2).txt").decode("utf-8")
         assert all(not name.startswith(("/", "..")) for name in names)
+
+
+def test_bundle_names_three_audios_in_one_folder_after_each_audio(
+    engine: Engine,
+) -> None:
+    import io
+    import zipfile
+
+    harness = Harness(engine, "Analitica", display_name="intro.wav")
+    second_asset = MediaAsset(
+        harness.project.id, "b" * 64, "unidad-dos.m4a", 10, duration_ms=5_000
+    )
+    third_asset = MediaAsset(
+        harness.project.id, "c" * 64, "cierre final.opus", 10, duration_ms=5_000
+    )
+    assets = SqliteMediaAssetRepository(engine)
+    transcripts = SqliteTranscriptRepository(engine)
+    segments = SqliteSegmentRepository(engine)
+    assets.add(second_asset)
+    assets.add(third_asset)
+    second_tx = Transcript(
+        harness.project.id, second_asset.id, language="es", created_at=NOW
+    )
+    third_tx = Transcript(
+        harness.project.id, third_asset.id, language="es", created_at=NOW
+    )
+    transcripts.add(second_tx)
+    transcripts.add(third_tx)
+    segments.add(Segment(second_tx.id, 0, 1_000, "Contenido dos"))
+    segments.add(Segment(third_tx.id, 0, 1_000, "Contenido tres"))
+
+    response = _bundle(
+        harness,
+        f"ids={harness.transcript_id}&ids={second_tx.id}&ids={third_tx.id}"
+        "&format=txt&folder=Analitica&lang=es",
+    )
+    assert response.status == 200
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="Analitica-txt.zip"'
+    )
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        assert archive.namelist() == [
+            "intro.txt",
+            "unidad-dos.txt",
+            "cierre final.txt",
+        ]
+        assert "Hola" in archive.read("intro.txt").decode("utf-8")
+        assert "Contenido dos" in archive.read("unidad-dos.txt").decode("utf-8")
+        assert "Contenido tres" in archive.read("cierre final.txt").decode("utf-8")
+
+
+def test_bundle_translates_default_zip_name_for_english(engine: Engine) -> None:
+    harness = Harness(engine, "Clase")
+    response = _bundle(harness, f"ids={harness.transcript_id}&format=markdown&lang=en")
+    assert response.status == 200
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="transcripts-markdown.zip"'
+    )
 
 
 def test_bundle_repeated_id_is_exported_once(engine: Engine) -> None:
@@ -238,7 +309,7 @@ def test_bundle_repeated_id_is_exported_once(engine: Engine) -> None:
     ids = f"ids={harness.transcript_id}&ids={harness.transcript_id}"
     response = _bundle(harness, ids)
     with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
-        assert archive.namelist() == ["Clase.txt"]
+        assert archive.namelist() == ["clase.txt"]
 
 
 @pytest.mark.parametrize(
@@ -294,8 +365,8 @@ def test_create_app_serves_single_and_zip_exports_without_route_shadowing(
         client = cast(httpx.Client, raw_client)
         seeded_engine = create_sqlite_engine(paths.data / "voz.sqlite3")
         try:
-            first = Harness(seeded_engine, "Primera")
-            second = Harness(seeded_engine, "Segunda")
+            first = Harness(seeded_engine, "Primera", display_name="primera.wav")
+            second = Harness(seeded_engine, "Segunda", display_name="segunda.wav")
         finally:
             seeded_engine.dispose()
 
@@ -312,9 +383,9 @@ def test_create_app_serves_single_and_zip_exports_without_route_shadowing(
         assert bundle.status_code == 200
         assert bundle.headers["content-type"] == "application/zip"
         with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
-            assert archive.namelist() == ["Primera.txt", "Segunda.txt"]
-            assert "Hola" in archive.read("Primera.txt").decode("utf-8")
-            assert "sin dueño" in archive.read("Segunda.txt").decode("utf-8")
+            assert archive.namelist() == ["primera.txt", "segunda.txt"]
+            assert "Hola" in archive.read("primera.txt").decode("utf-8")
+            assert "sin dueño" in archive.read("segunda.txt").decode("utf-8")
 
         empty = client.get("/api/transcripts/export.zip")
         assert empty.status_code == 422

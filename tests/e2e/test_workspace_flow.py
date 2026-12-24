@@ -291,7 +291,7 @@ def test_import_transcribe_play_edit_export_and_restart(
             "1\n00:00:00,000 --> 00:00:00,120\nHola, mundo editado.\n\n2\n"
         )
         assert "00:00:00,120 --> 00:00:00,250\nsegundo tramo" in srt.text
-        assert "Curso E2E" in srt.headers["content-disposition"]
+        assert "synthetic-tone.srt" in srt.headers["content-disposition"]
 
     # Restart with the same XDG directories: everything comes from disk.
     with _client(tmp_path, monkeypatch, _FakeAsr()) as client:
