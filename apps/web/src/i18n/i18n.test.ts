@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   detectLang,
   getLang,
+  isLang,
+  LOCALES,
   localeOf,
   pluralKey,
   setLang,
@@ -138,5 +140,31 @@ describe('idioma', () => {
   it('localeOf da una etiqueta BCP 47', () => {
     expect(localeOf('es')).toBe('es-CO')
     expect(localeOf('en')).toBe('en-US')
+  })
+
+  it('every registered locale has key and placeholder parity with canonical keys', () => {
+    const canonicalKeys = Object.keys(MESSAGES) as MessageKey[]
+    for (const locale of LOCALES) {
+      expect(isLang(locale.code)).toBe(true)
+      const localeKeys = Object.keys(locale.catalog)
+      expect(localeKeys.sort(), locale.code).toEqual([...canonicalKeys].sort())
+      for (const key of canonicalKeys) {
+        const value = locale.catalog[key]
+        expect(typeof value === 'string' && value.trim() !== '', `${locale.code}:${key}`).toBe(
+          true,
+        )
+        expect(placeholders(value ?? ''), `${locale.code}:${key}`).toEqual(
+          placeholders(MESSAGES[key][1]),
+        )
+      }
+    }
+  })
+
+  it('pluralKey uses Intl.PluralRules and falls back to _other', () => {
+    expect(pluralKey('seg.count', 1, 'es')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 0, 'es')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 2, 'es')).toBe('seg.count_other')
+    expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
+    expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
   })
 })
