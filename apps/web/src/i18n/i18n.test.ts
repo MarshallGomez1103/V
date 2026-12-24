@@ -85,6 +85,8 @@ describe('idioma', () => {
     language.mockReturnValue('en-US')
     expect(detectLang()).toBe('en')
     language.mockReturnValue('pt-BR')
+    expect(detectLang()).toBe('pt')
+    language.mockReturnValue('sv-SE')
     expect(detectLang()).toBe('en')
   })
 
