@@ -67,7 +67,7 @@ from voz.application.ports.transcription_job_selection import (
     TranscriptionJobSelectionRepository,
 )
 from voz.application.progress_throttle import ProgressThrottle
-from voz.application.quality_flags import quality_flags
+from voz.application.quality_flags import sequence_quality_flags
 from voz.application.recoverable_transcription import RecoverableTranscription
 from voz.application.runner_support import AnyEventToken, not_before
 from voz.domain.entities.segment import Segment
@@ -748,6 +748,9 @@ class JobRunner:
                 )
             )
         stored = {s.id for s in self.segments.list_by_transcript(transcript_id)}
+        batch_flags = sequence_quality_flags(
+            result.segments, audio_duration_ms=audio_duration_ms
+        )
         for index, item in enumerate(result.segments):
             segment_id = uuid5(transcript_id, f"segment:{index}")
             # Whisper prefixes a word-boundary space; it is not content. A
@@ -763,9 +766,7 @@ class JobRunner:
                         id=segment_id,
                         words=_domain_words(segment_id, item),
                         # S13.04: hints only; ``text`` stays the literal ASR output.
-                        quality_flags=quality_flags(
-                            item, audio_duration_ms=audio_duration_ms
-                        ),
+                        quality_flags=batch_flags[index],
                         avg_logprob=item.avg_logprob,
                     )
                 )

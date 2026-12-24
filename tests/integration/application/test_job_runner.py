@@ -939,7 +939,11 @@ def test_runner_persists_quality_flags_without_touching_the_text(
         # S13.12: the literal ASR text (minus the boundary space) is intact.
         assert segment.text == "Thank you."
         assert segment.original_text is None and not segment.edited
-        assert segment.quality_flags == ("silence_hallucination", "low_confidence")
+        assert segment.quality_flags == (
+            "repetition",
+            "silence_hallucination",
+            "low_confidence",
+        )
         assert segment.avg_logprob == -1.5
     fixture.engine.dispose()
 
