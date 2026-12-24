@@ -23,21 +23,22 @@ import './HeaderMenus.scss'
 interface MenuProps {
   label: string
   icon: ReactNode
-  /** El contenido sabe si el panel está abierto (para consultar datos solo entonces). */
-  children: (open: boolean) => ReactNode
+  /** El contenido sabe si el panel está abierto (para consultar datos solo entonces) y puede cerrarlo. */
+  children: (open: boolean, close: () => void) => ReactNode
 }
 
 /** Acción global del header que abre un panel anclado debajo (se cierra con Esc o al salir). */
 function HeaderMenu({ label, icon, children }: MenuProps) {
   const [open, setOpen] = useState(false)
+  const close = () => {
+    setOpen(false)
+  }
   return (
     <Popover
       open={open}
       align="bottom-end"
       dropShadow
-      onRequestClose={() => {
-        setOpen(false)
-      }}
+      onRequestClose={close}
       className="voz-headermenu"
     >
       <HeaderGlobalAction
@@ -50,7 +51,7 @@ function HeaderMenu({ label, icon, children }: MenuProps) {
       >
         {icon}
       </HeaderGlobalAction>
-      <PopoverContent className="voz-headermenu__content">{children(open)}</PopoverContent>
+      <PopoverContent className="voz-headermenu__content">{children(open, close)}</PopoverContent>
     </Popover>
   )
 }
@@ -125,7 +126,7 @@ export function SettingsMenu() {
   const groupId = useId()
   return (
     <HeaderMenu label={t('settings.label')} icon={<Settings size={20} />}>
-      {(open) => (
+      {(open, close) => (
       <>
       <fieldset className="voz-choices">
         <legend className="voz-choices__legend">{t('appearance.design')}</legend>
@@ -212,6 +213,15 @@ export function SettingsMenu() {
           ))}
         </div>
       </fieldset>
+      <div className="voz-settings__nav">
+        <a
+          href="#/proveedores"
+          className="voz-menu__item voz-settings__link"
+          onClick={close}
+        >
+          {t('nav.proveedores')}
+        </a>
+      </div>
       <DesktopShortcut active={open} />
       <DiagnosticsDownload />
       <AppVersion active={open} />

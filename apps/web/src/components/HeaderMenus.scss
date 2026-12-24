@@ -159,6 +159,16 @@
   outline-offset: 2px;
 }
 
+.voz-settings__nav {
+  margin-block-start: $spacing-03;
+  padding-block-start: $spacing-02;
+  border-block-start: 1px solid $border-subtle-01;
+}
+
+.voz-settings__link {
+  text-decoration: none;
+}
+
 .voz-shortcut {
   margin-block-start: $spacing-03;
   border-block-start: 1px solid $border-subtle-01;

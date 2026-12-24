@@ -244,7 +244,7 @@ export function TranscriptionOptionsSelector({
   const unavailable =
     state.phase === 'ready' ? state.options.filter((o) => !o.can_start) : []
   const goToModels = () => {
-    window.location.hash = 'modelos'
+    window.location.hash = '#/modelos'
   }
 
   return (
@@ -377,7 +377,7 @@ export function TranscriptionOptionsSelector({
                                 .map((reason) => describeBlockingReason(reason, t))
                                 .join(' · ')}
                         </span>
-                        <Link href={cloud ? '#proveedores' : '#modelos'}>
+                        <Link href={cloud ? '#/proveedores' : '#/modelos'}>
                           {cloud ? t('opt.goProviders') : t('opt.goModels')}
                         </Link>
                       </li>

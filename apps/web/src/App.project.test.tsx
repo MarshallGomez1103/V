@@ -1,5 +1,5 @@
-/** Cableado de la pantalla de proyecto en `App`: ruta, acción de la biblioteca y recarga al volver. */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+/** Redirect behavior for the retired `#/p/<id>` route: adopts into a folder or falls back to Home. */
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
@@ -23,26 +23,48 @@ const RECORDING = {
   latest_job: null,
 }
 
-function stubApi() {
-  const fetchMock = vi.fn((url: string) => {
+function stubApi({ adoptOk = true }: { adoptOk?: boolean } = {}) {
+  const adoptCalls: { url: string; body: unknown }[] = []
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/library/folders/adopt') {
+      adoptCalls.push({
+        url,
+        body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null,
+      })
+      if (!adoptOk) {
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: () => Promise.resolve({ detail: { code: 'not_found' } }),
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ id: 'f-adopted', name: 'Clase', upload_project_id: 'p1' }),
+      })
+    }
     const body = url.includes('/api/health')
       ? { status: 'ok', service: 'voz' }
       : url === '/api/library/organized'
-        ? { folders: [], recordings: [{ ...RECORDING, project_id: 'p1', project_name: 'Clase', folder_id: null }] }
-      : url.endsWith('/recordings')
-        ? { recordings: [RECORDING] }
+        ? {
+            folders: [{ id: 'f-adopted', name: 'Clase', upload_project_id: 'p1' }],
+            recordings: [{ ...RECORDING, project_id: 'p1', project_name: 'Clase', folder_id: 'f-adopted' }],
+          }
         : url === '/api/projects'
           ? { projects: [{ id: 'p1', name: 'Clase', created_at: ITEM.created_at }] }
-        : url === '/api/library'
-          ? { items: [ITEM] }
-          : {}
+          : url === '/api/library'
+            ? { items: [ITEM] }
+            : url.endsWith('/transcription-queue')
+              ? { queue: null }
+              : {}
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) })
   })
   vi.stubGlobal('fetch', fetchMock)
-  return (suffix: string) => fetchMock.mock.calls.filter(([url]) => url === suffix).length
+  return adoptCalls
 }
 
-describe('App · proyecto', () => {
+describe('App · retired #/p/<id> route', () => {
   beforeEach(() => {
     window.location.hash = ''
   })
@@ -52,43 +74,24 @@ describe('App · proyecto', () => {
     vi.unstubAllGlobals()
   })
 
-  it('#/p/<id> monta la pantalla del proyecto con sus grabaciones', async () => {
+  it('adopts #/p/<id> via /api/library/folders/adopt and redirects to #/f/<folderId>', async () => {
     window.location.hash = '#/p/p1'
-    const calls = stubApi()
+    const adoptCalls = stubApi({ adoptOk: true })
     render(<App />)
 
-    expect(await screen.findByRole('table', { name: 'Audios de la carpeta' })).toBeDefined()
     expect(await screen.findByRole('heading', { level: 1, name: 'Clase' })).toBeDefined()
-    expect(calls('/api/projects/p1/recordings')).toBe(1)
+    expect(window.location.hash).toBe('#/f/f-adopted')
+    expect(adoptCalls).toEqual([{ url: '/api/library/folders/adopt', body: { project_id: 'p1' } }])
   })
 
-  it('#/p/<id> y vuelta a Inicio recarga la biblioteca', async () => {
-    window.location.hash = '#/p/p1'
-    const calls = stubApi()
+  it('falls back to #/ when adopting #/p/<id> fails', async () => {
+    window.location.hash = '#/p/missing'
+    stubApi({ adoptOk: false })
     render(<App />)
 
-    expect(await screen.findByRole('table', { name: 'Audios de la carpeta' })).toBeDefined()
-    const before = calls('/api/library')
-
-    act(() => {
-      window.location.hash = '#/'
-    })
-    // A project with one recording reads on Home as that loose recording.
-    expect(await screen.findByRole('button', { name: 'Transcribir a.wav' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Carpetas' })).toBeDefined()
     await vi.waitFor(() => {
-      expect(calls('/api/library')).toBeGreaterThan(before)
+      expect(window.location.hash).toBe('#/')
     })
-    expect(screen.queryByRole('table', { name: 'Audios de la carpeta' })).toBeNull()
-  })
-
-  it('«Transcribir» en la tabla del proyecto abre la pantalla de recorte con esa grabación', async () => {
-    window.location.hash = '#/p/p1'
-    stubApi()
-    render(<App />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Transcribir a.wav' }))
-    expect(window.location.hash).toBe('#/nueva')
-    expect(await screen.findByRole('heading', { name: 'a.wav' })).toBeDefined()
-    expect(await screen.findByRole('textbox', { name: 'Inicio (mm:ss)' })).toBeDefined()
   })
 })

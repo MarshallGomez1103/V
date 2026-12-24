@@ -713,7 +713,7 @@ describe('abrir lo guardado', () => {
 
   it('Transcribir voz lleva a importar', async () => {
     render(<App />)
-    fireEvent.click(screen.getAllByRole('link', { name: 'Transcribir' })[0] as HTMLElement)
+    fireEvent.click(await screen.findByRole('button', { name: 'Transcribir un audio' }))
     expect(window.location.hash).toBe('#/nueva')
     expect(await screen.findByRole('heading', { level: 1, name: 'Transcribir' })).toBeDefined()
   })

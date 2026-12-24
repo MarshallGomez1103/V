@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Breadcrumb, BreadcrumbItem, Column, Content, Grid, Theme } from '@carbon/react'
 
 import type { JobView } from './api/jobs'
+import { adoptProject } from './api/organizedLibrary'
 import { Busy } from './components/Busy'
 import { AppHeader } from './components/AppHeader'
 import { ClosedScreen } from './components/ClosedScreen'
@@ -25,9 +26,6 @@ import './App.scss'
 // Vistas secundarias: chunks aparte para mantener pequeño el bundle inicial.
 const Workspace = lazy(() =>
   import('./components/Workspace').then((m) => ({ default: m.Workspace })),
-)
-const ProjectScreen = lazy(() =>
-  import('./components/ProjectScreen').then((m) => ({ default: m.ProjectScreen })),
 )
 const NewTranscription = lazy(() =>
   import('./components/NewTranscription').then((m) => ({ default: m.NewTranscription })),
@@ -125,8 +123,6 @@ export function App() {
   const server = useServerStatus(!closed)
   const library = useLibrary()
   const [organizingUpload, setOrganizingUpload] = useState(false)
-  const [projectOriginFolder, setProjectOriginFolder] = useState<{ id: string; name: string | null } | null>(null)
-  const [projectUploading, setProjectUploading] = useState(false)
   const [route, navigate] = useRoute()
   // Grabación del último trabajo creado en esta sesión: el espacio de trabajo la usa de inmediato.
   const [seed, setSeed] = useState<ImportResult | null>(null)
@@ -240,6 +236,28 @@ export function App() {
     }
   }, [closed])
 
+  // Retired `#/p/<id>` route: adopt the legacy project as a folder and redirect to `#/f/<id>`.
+  useEffect(() => {
+    if (route.name !== 'proyecto') {
+      return
+    }
+    let active = true
+    void adoptProject(route.projectId)
+      .then((folder) => {
+        if (active) {
+          navigate({ name: 'carpeta', folderId: folder.id })
+        }
+      })
+      .catch(() => {
+        if (active) {
+          navigate(HOME)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [navigate, route])
+
   const created = useCallback(
     (job: JobView, imported: ImportResult) => {
       setSeed(imported)
@@ -285,7 +303,7 @@ export function App() {
         route={route}
         onNavigate={goTo}
         jobActive={processing}
-        uploadActive={organizingUpload || projectUploading}
+        uploadActive={organizingUpload}
         onClosed={() => {
           setClosed(true)
         }}
@@ -311,8 +329,7 @@ export function App() {
                 folderId={route.name === 'carpeta' ? route.folderId : null}
                 onNavigateFolder={(folderId) => { goTo(folderId ? { name: 'carpeta', folderId } : HOME) }}
                 onOpenJob={(jobId) => { goTo({ name: 'trabajo', jobId }) }}
-                onOpenProject={(projectId, folderId, folderName) => {
-                  setProjectOriginFolder(folderId === null ? null : { id: folderId, name: folderName })
+                onOpenProject={(projectId) => {
                   goTo({ name: 'proyecto', projectId })
                 }}
                 onUploadingChange={setOrganizingUpload}
@@ -368,21 +385,11 @@ export function App() {
         ) : null}
 
         {route.name === 'proyecto' ? (
-          <Suspense fallback={<Busy description={t('common.loading')} />}>
-            <ProjectScreen
-              key={route.projectId}
-              projectId={route.projectId}
-              folderId={projectOriginFolder?.id ?? null}
-              folderName={projectOriginFolder?.name ?? null}
-              onUploadingChange={setProjectUploading}
-              onTranscribe={adjust}
-              trims={trims}
-              modelsVersion={modelsVersion}
-              onOpenJob={(jobId) => {
-                goTo({ name: 'trabajo', jobId })
-              }}
-            />
-          </Suspense>
+          <Grid narrow className="voz-grid">
+            <Column sm={4} md={8} lg={16}>
+              <Busy description={t('common.loading')} />
+            </Column>
+          </Grid>
         ) : null}
 
         {route.name === 'papelera' ? (

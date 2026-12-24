@@ -177,7 +177,7 @@ describe('TranscriptionOptionsSelector', () => {
       screen.getByText('Modelo no instalado · Faltan archivos del modelo'),
     ).toBeDefined()
     expect(screen.getByRole('link', { name: 'Ir a Modelos' }).getAttribute('href')).toBe(
-      '#modelos',
+      '#/modelos',
     )
     expect(screen.queryByText(/instala un modelo para transcribir/i)).toBeNull()
     expect(onChange).not.toHaveBeenCalled()
@@ -233,7 +233,7 @@ describe('TranscriptionOptionsSelector', () => {
       screen.getByText(/instala un modelo para transcribir/i),
     ).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Modelos' }))
-    expect(window.location.hash).toBe('#modelos')
+    expect(window.location.hash).toBe('#/modelos')
   })
 
   it('muestra el error 503 con mensaje seguro y permite reintentar', async () => {
@@ -522,7 +522,7 @@ describe('TranscriptionOptionsSelector', () => {
       expect(screen.queryByRole('radio')).toBeNull()
       expect(
         screen.getByRole('link', { name: 'Ir a Proveedores cloud' }).getAttribute('href'),
-      ).toBe('#proveedores')
+      ).toBe('#/proveedores')
     })
 
     it('cambiar a otra opción invalida el consentimiento dado', async () => {

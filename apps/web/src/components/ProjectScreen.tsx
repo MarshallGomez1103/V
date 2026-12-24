@@ -47,6 +47,8 @@ type Recordings =
   | { phase: 'ready'; items: Recording[] }
 
 /**
+ * @deprecated Unmounted: `#/p/<id>` adopts the project into a folder and redirects to `#/f/<folderId>`.
+ *
  * Pantalla de un proyecto anterior a la biblioteca: la misma forma que un proyecto de la biblioteca
  * (título y «Transcribir todos», tabla de audios, cola, subida al final).
  */
