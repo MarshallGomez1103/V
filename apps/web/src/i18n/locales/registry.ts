@@ -1,3 +1,4 @@
+import { deCatalog } from './de'
 import { enCatalog } from './en'
 import { esCatalog } from './es'
 import { frCatalog } from './fr'
