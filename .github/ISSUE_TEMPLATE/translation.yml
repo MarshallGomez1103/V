@@ -1,0 +1,61 @@
+name: Translation fix
+description: Report an awkward, inaccurate, or missing UI translation in V.
+title: "[i18n] "
+labels: ["i18n", "documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve V's translations. Please do not include
+        recordings, transcripts, personal paths, or private data.
+
+        Spanish and English are available on `main` today; community beta
+        locales listed below are planned and added separately.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      description: Which UI language has the issue?
+      options:
+        - Spanish (es)
+        - English (en)
+        - French (fr · planned beta)
+        - Portuguese (pt · planned beta)
+        - Russian (ru · planned beta)
+        - Chinese (zh · planned beta)
+        - Japanese (ja · planned beta)
+        - Korean (ko · planned beta)
+        - German (de · planned beta)
+        - Italian (it · planned beta)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Screen or message key
+      description: Where does the text appear (e.g. Export dialog, navigation, or key in apps/web/src/i18n/)?
+      placeholder: Top navigation / nav.proveedores
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text
+      description: Paste the exact text shown today (if known).
+    validations:
+      required: false
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested translation
+      description: Provide the clearer phrasing (keep any {placeholder} tokens unchanged).
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Notes or context
+      description: Optional explanation (grammar, tone, pluralization, truncation, or font rendering).
+    validations:
+      required: false
