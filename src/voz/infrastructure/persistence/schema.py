@@ -230,6 +230,8 @@ transcription_checkpoints = Table(
     Column("progress", Float(), nullable=False),
     Column("job_progress", Float(), nullable=False),
     Column("completed_at", String(40), nullable=False),
+    Column("plan_version", Integer, nullable=False, server_default="1"),
+    CheckConstraint("plan_version >= 1", name="plan_version_positive"),
     CheckConstraint("chunk_index >= 0", name="chunk_index_non_negative"),
     CheckConstraint("process_start_ms >= 0", name="process_start_non_negative"),
     CheckConstraint(

@@ -38,8 +38,11 @@ class TranscriptionCheckpoint:
     progress: float
     job_progress: float
     completed_at: datetime
+    plan_version: int = 1
 
     def __post_init__(self) -> None:
+        if type(self.plan_version) is not int or self.plan_version < 1:
+            raise ValueError("plan_version must be a positive integer")
         raw_job_id = cast(object, self.job_id)
         if not isinstance(raw_job_id, UUID):
             raise TypeError("job_id must be a UUID")

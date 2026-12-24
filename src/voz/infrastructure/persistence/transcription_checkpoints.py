@@ -140,6 +140,7 @@ def _checkpoint_values(checkpoint: TranscriptionCheckpoint) -> dict[str, object]
         "progress": checkpoint.progress,
         "job_progress": checkpoint.job_progress,
         "completed_at": checkpoint.completed_at.astimezone(UTC).isoformat(),
+        "plan_version": checkpoint.plan_version,
     }
 
 
@@ -180,6 +181,7 @@ def _checkpoint_from_row(row: RowMapping) -> TranscriptionCheckpoint:
         progress=row_real(row, "progress"),
         job_progress=row_real(row, "job_progress"),
         completed_at=datetime.fromisoformat(row_text(row, "completed_at")),
+        plan_version=row_integer(row, "plan_version"),
     )
 
 

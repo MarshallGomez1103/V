@@ -1,5 +1,6 @@
 """Unit tests for the Segment domain entity."""
 
+from dataclasses import replace
 from uuid import UUID, uuid4
 
 import pytest
@@ -162,6 +163,14 @@ def test_edit_text_keeps_the_first_original_on_later_edits() -> None:
     assert twice.text == "dos"
     assert twice.revision == 2
     assert twice.original_text == "asr"
+
+
+def test_edit_text_preserves_prepopulated_original_text_from_auto_redecode() -> None:
+    redecoded = replace(make_segment(text="limpio"), original_text="Gracias. Gracias.")
+    assert redecoded.edited is False
+    edited = redecoded.edit_text("Corregido.")
+    assert edited.edited is True
+    assert edited.original_text == "Gracias. Gracias."
 
 
 def test_edit_text_keeps_words_and_rejects_empty_text() -> None:

@@ -109,8 +109,11 @@ def test_upgrade_adds_tables_only_and_keeps_every_existing_row(tmp_path: Path) -
         "library_folders",
         "library_folder_assignments",
     }
+    # plan_version comes from 0015, which also runs on the way to the head.
+    later_columns = {"transcription_checkpoints": {"plan_version"}}
     for name, columns in before.items():
-        assert {column["name"] for column in inspector.get_columns(name)} == columns
+        actual = {column["name"] for column in inspector.get_columns(name)}
+        assert actual - later_columns.get(name, set()) == columns
     with engine.connect() as connection:
         assert (
             connection.exec_driver_sql("SELECT COUNT(*) FROM projects").scalar_one()

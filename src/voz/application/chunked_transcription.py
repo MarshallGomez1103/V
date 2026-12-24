@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 from voz.application.ports.inference_audio import InferenceAudioSource
 from voz.application.ports.transcription import (
@@ -120,6 +121,92 @@ def plan_audio_chunks(
         )
         owned_start = owned_end
     return tuple(chunks)
+
+
+def plan_chunks_from_speech_spans(
+    duration_ms: int,
+    speech_spans_ms: Sequence[tuple[int, int]],
+    *,
+    clip: TranscriptionClip | None = None,
+    min_chunk_ms: int = 30_000,
+    max_chunk_ms: int = 90_000,
+    overlap_ms: int = 0,
+) -> tuple[AudioChunk, ...]:
+    """Plan contiguous chunks aligned to the latest silence inside ``[min, max]``.
+
+    Hard-cuts at ``cursor + max_chunk_ms`` when speech has no silence gap in range.
+    """
+    if type(duration_ms) is not int or duration_ms <= 0:
+        raise ValueError("duration_ms must be a positive integer")
+    if type(min_chunk_ms) is not int or min_chunk_ms <= 0:
+        raise ValueError("min_chunk_ms must be a positive integer")
+    if type(max_chunk_ms) is not int or max_chunk_ms < min_chunk_ms:
+        raise ValueError("max_chunk_ms must be at least min_chunk_ms")
+    if type(overlap_ms) is not int or not 0 <= overlap_ms < min_chunk_ms:
+        raise ValueError(
+            "overlap_ms must be non-negative and smaller than min_chunk_ms"
+        )
+
+    start_ms, end_ms = (
+        (0, duration_ms) if clip is None else (clip.start_ms, clip.end_ms)
+    )
+    if end_ms > duration_ms:
+        raise ValueError("clip must lie inside the duration")
+
+    if end_ms - start_ms <= max_chunk_ms:
+        return (AudioChunk(0, start_ms, end_ms, start_ms, end_ms),)
+
+    clamped: list[tuple[int, int]] = []
+    for raw_start, raw_end in speech_spans_ms:
+        s_start = max(start_ms, raw_start)
+        s_end = min(end_ms, raw_end)
+        if s_start < s_end:
+            clamped.append((s_start, s_end))
+    clamped.sort()
+
+    merged: list[tuple[int, int]] = []
+    for s_start, s_end in clamped:
+        if merged and s_start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], s_end))
+        else:
+            merged.append((s_start, s_end))
+
+    silences: list[tuple[int, int]] = []
+    pos = start_ms
+    for s_start, s_end in merged:
+        if pos < s_start:
+            silences.append((pos, s_start))
+        pos = s_end
+    if pos < end_ms:
+        silences.append((pos, end_ms))
+
+    boundaries: list[int] = [start_ms]
+    cursor = start_ms
+    while end_ms - cursor > max_chunk_ms:
+        win_start = cursor + min_chunk_ms
+        win_end = cursor + max_chunk_ms
+        cut: int | None = None
+        for gap_start, gap_end in silences:
+            lo = max(gap_start, win_start)
+            hi = min(gap_end, win_end)
+            if lo <= hi:
+                cut = (lo + hi) // 2
+        if cut is None or cut <= cursor:
+            cut = win_end
+        boundaries.append(cut)
+        cursor = cut
+    boundaries.append(end_ms)
+
+    return tuple(
+        AudioChunk(
+            index=index,
+            process_start_ms=max(start_ms, owned_start - overlap_ms),
+            process_end_ms=min(end_ms, owned_end + overlap_ms),
+            owned_start_ms=owned_start,
+            owned_end_ms=owned_end,
+        )
+        for index, (owned_start, owned_end) in enumerate(pairwise(boundaries))
+    )
 
 
 def owned_chunk_segments(
@@ -246,4 +333,5 @@ __all__ = [
     "merge_transcription_language",
     "owned_chunk_segments",
     "plan_audio_chunks",
+    "plan_chunks_from_speech_spans",
 ]

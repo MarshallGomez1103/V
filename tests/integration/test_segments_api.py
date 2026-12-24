@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -228,3 +229,12 @@ def test_segment_view_exposes_quality_beside_the_untouched_text(
     assert view["text"] == "Thank you."
     # Editing keeps the hints: they describe the original ASR output.
     assert segment_view(flagged.edit_text("Gracias."))["quality"] == view["quality"]
+    assert "original_text" not in view
+
+    auto = replace(
+        harness.segment,
+        text="Continuamos.",
+        original_text="Gracias. Gracias.",
+        quality_flags=("auto_redecoded",),
+    )
+    assert segment_view(auto)["original_text"] == "Gracias. Gracias."

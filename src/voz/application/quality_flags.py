@@ -18,6 +18,7 @@ REPETITION: Final = "repetition"
 SILENCE_HALLUCINATION: Final = "silence_hallucination"
 OUT_OF_BOUNDS: Final = "out_of_bounds"
 LOW_CONFIDENCE: Final = "low_confidence"
+AUTO_REDECODED: Final = "auto_redecoded"
 
 # Stable order: what the API and the UI show.
 ALL_FLAGS: Final = (REPETITION, SILENCE_HALLUCINATION, OUT_OF_BOUNDS, LOW_CONFIDENCE)
@@ -167,6 +168,7 @@ def sequence_quality_flags(
 
 __all__ = [
     "ALL_FLAGS",
+    "AUTO_REDECODED",
     "COMPRESSION_RATIO_LIMIT",
     "LOW_CONFIDENCE",
     "OUT_OF_BOUNDS",
