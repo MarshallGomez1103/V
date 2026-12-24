@@ -47,6 +47,7 @@ export interface TranscriptionOption {
   revision: string | null
   profile: ProcessingProfile | null
   display_name: string
+  display_name_code?: string | null
   installation_status: InstallationStatus
   files_available: boolean
   runtime_available: boolean
@@ -138,6 +139,7 @@ export function isTranscriptionOption(
     isNullableString(value.revision) &&
     (value.profile === null || isProcessingProfile(value.profile)) &&
     typeof value.display_name === 'string' &&
+    (value.display_name_code === undefined || isNullableString(value.display_name_code)) &&
     typeof value.installation_status === 'string' &&
     typeof value.files_available === 'boolean' &&
     typeof value.runtime_available === 'boolean' &&

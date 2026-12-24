@@ -27,7 +27,9 @@ export interface QualityProfileParameters {
 export interface QualityProfile {
   name: string
   label: string
+  label_code?: string
   description: string
+  description_code?: string
   parameters: QualityProfileParameters
 }
 
@@ -37,6 +39,8 @@ export interface ProfileRecommendation {
   profile: string | null
   measured: boolean
   evidence: string
+  evidence_code?: string
+  evidence_params?: Record<string, string>
   synthetic: boolean
   unmeasured_profiles: string[]
 }
@@ -61,12 +65,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === 'string'
+}
+
+function isOptionalStringRecord(value: unknown): boolean {
+  if (value === undefined) {
+    return true
+  }
+  return (
+    isRecord(value) &&
+    Object.values(value).every((entry) => typeof entry === 'string')
+  )
+}
+
 function isProfile(value: unknown): value is QualityProfile {
   return (
     isRecord(value) &&
     typeof value.name === 'string' &&
     typeof value.label === 'string' &&
+    isOptionalString(value.label_code) &&
     typeof value.description === 'string' &&
+    isOptionalString(value.description_code) &&
     isRecord(value.parameters)
   )
 }
@@ -77,6 +97,8 @@ function isRecommendation(value: unknown): value is ProfileRecommendation {
     (value.profile === null || typeof value.profile === 'string') &&
     typeof value.measured === 'boolean' &&
     typeof value.evidence === 'string' &&
+    isOptionalString(value.evidence_code) &&
+    isOptionalStringRecord(value.evidence_params) &&
     typeof value.synthetic === 'boolean' &&
     Array.isArray(value.unmeasured_profiles)
   )

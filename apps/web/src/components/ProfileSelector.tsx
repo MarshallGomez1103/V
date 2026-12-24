@@ -6,8 +6,8 @@ import {
   type QualityProfile,
   type QualityProfilesPayload,
 } from '../api/qualityProfiles'
-import { useI18n } from '../i18n/i18n'
-import type { MessageKey } from '../i18n/messages'
+import { useI18n, type Translate } from '../i18n/i18n'
+import { MESSAGES, type MessageKey } from '../i18n/messages'
 import { InfoTip, Term } from './Hint'
 import { Busy } from './Busy'
 import { Notice } from './Notice'
@@ -30,6 +30,32 @@ type LoadResult =
 const KNOWN: Readonly<Record<string, { label: MessageKey; description: MessageKey }>> = {
   default: { label: 'profile.default.label', description: 'profile.default.description' },
   academic: { label: 'profile.academic.label', description: 'profile.academic.description' },
+}
+
+function resolveProfileText(
+  code: string | undefined,
+  knownKey: MessageKey | undefined,
+  fallback: string,
+  t: Translate,
+): string {
+  if (typeof code === 'string' && Object.hasOwn(MESSAGES, code)) {
+    return t(code as MessageKey)
+  }
+  if (knownKey !== undefined) {
+    return t(knownKey)
+  }
+  return fallback
+}
+
+function resolveEvidence(
+  recommendation: QualityProfilesPayload['recommendation'],
+  t: Translate,
+): string {
+  const code = recommendation.evidence_code
+  if (typeof code === 'string' && Object.hasOwn(MESSAGES, code)) {
+    return t(code as MessageKey, recommendation.evidence_params)
+  }
+  return recommendation.evidence
 }
 
 function TechnicalLine({ profile }: { profile: QualityProfile }) {
@@ -124,7 +150,9 @@ export function ProfileSelector({
               labelText={
                 <span className="voz-profile__option">
                   <span className="voz-profile__label">
-                    <strong>{known ? t(known.label) : profile.label}</strong>
+                    <strong>
+                      {resolveProfileText(profile.label_code, known?.label, profile.label, t)}
+                    </strong>
                     {recommendation.profile === profile.name ? (
                       <Tag type="green" size="sm">
                         <Term definition="term.measured.def">{t('profile.measured')}</Term>
@@ -132,7 +160,12 @@ export function ProfileSelector({
                     ) : null}
                   </span>
                   <span className="voz-profile__description">
-                    {known ? t(known.description) : profile.description}
+                    {resolveProfileText(
+                      profile.description_code,
+                      known?.description,
+                      profile.description,
+                      t,
+                    )}
                   </span>
                 </span>
               }
@@ -145,7 +178,9 @@ export function ProfileSelector({
           const known = Object.hasOwn(KNOWN, profile.name) ? KNOWN[profile.name] : undefined
           return (
             <li key={profile.name}>
-              <strong>{known ? t(known.label) : profile.label}</strong>
+              <strong>
+                {resolveProfileText(profile.label_code, known?.label, profile.label, t)}
+              </strong>
               <TechnicalLine profile={profile} />
             </li>
           )
@@ -157,7 +192,7 @@ export function ProfileSelector({
             (recommendation.synthetic ? ' ' + t('profile.synthetic') : '')
           : t('profile.noRecommendation')}{' '}
         <InfoTip label="profile.evidence.label" align="top-start">
-          <p>{recommendation.evidence}</p>
+          <p>{resolveEvidence(recommendation, t)}</p>
         </InfoTip>
       </div>
       <p className="voz-field-note">{t('profile.scope')}</p>

@@ -129,6 +129,38 @@ class ExternalOrigin:
     origin: str
 
 
+_MODEL_DISPLAY_NAME_CODES: dict[tuple[str, str], str] = {
+    ("faster-whisper", "tiny"): "model.name.faster_whisper.tiny",
+    ("faster-whisper", "base"): "model.name.faster_whisper.base",
+    ("faster-whisper", "small"): "model.name.faster_whisper.small",
+    ("faster-whisper", "medium"): "model.name.faster_whisper.medium",
+    ("faster-whisper", "large-v3"): "model.name.faster_whisper.large_v3",
+    ("faster-whisper", "turbo"): "model.name.faster_whisper.turbo",
+    ("diarization", "sherpa-default"): "model.name.diarization.sherpa_default",
+    ("sherpa-onnx-tts", "piper-es_MX-ald-medium"): "model.name.tts.piper_es_mx_ald",
+    (
+        "sherpa-onnx-tts",
+        "piper-es_MX-claude-high-int8",
+    ): "model.name.tts.piper_es_mx_claude",
+    (
+        "sherpa-onnx-tts",
+        "piper-es_ES-davefx-medium",
+    ): "model.name.tts.piper_es_es_davefx",
+    (
+        "sherpa-onnx-tts",
+        "piper-en_US-lessac-medium",
+    ): "model.name.tts.piper_en_us_lessac",
+    ("sherpa-onnx-tts", "kitten-nano-en-v0_8-int8"): "model.name.tts.kitten_nano_en",
+    ("sherpa-onnx-tts", "kitten-mini-en-v0_8"): "model.name.tts.kitten_mini_en",
+    ("sherpa-onnx-tts", "kokoro-int8-multi-lang-v1_0"): "model.name.tts.kokoro_multi",
+}
+
+
+def model_display_name_code(provider_id: str, model_id: str) -> str | None:
+    """Stable UI translation code for built-in catalog models, or ``None``."""
+    return _MODEL_DISPLAY_NAME_CODES.get((provider_id, model_id))
+
+
 @dataclass(frozen=True, slots=True)
 class ModelStatus:
     key: str
@@ -163,6 +195,7 @@ class ModelStatus:
     license_id: str | None = None
     ram_bytes: int | None = None
     published_quality: tuple[PublishedFigure, ...] = ()
+    display_name_code: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +247,9 @@ class ListModels:
                     runtime_available=entry.runtime_available,
                     model_id=descriptor.model_id,
                     display_name=descriptor.display_name,
+                    display_name_code=model_display_name_code(
+                        descriptor.provider_id, descriptor.model_id
+                    ),
                     source=descriptor.source,
                     revision=descriptor.revision,
                     license=entry.license,
@@ -367,4 +403,5 @@ __all__ = [
     "RecoverableSynthesisJobs",
     "RemoveModel",
     "RemovedModel",
+    "model_display_name_code",
 ]

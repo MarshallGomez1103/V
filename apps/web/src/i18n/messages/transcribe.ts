@@ -198,6 +198,18 @@ export const transcribe = {
     'No recommended profile: there is no measurement for this case.',
   ],
   'profile.evidence.label': ['Ver la evidencia', 'See the evidence'],
+  'profile.evidence.no_language': [
+    'Sin medición: elige un idioma.',
+    'No measurement: pick a language.',
+  ],
+  'profile.evidence.unmeasured_language': [
+    'Sin medición para el idioma «{language}».',
+    'No measurement for language "{language}".',
+  ],
+  'profile.evidence.measured_es_default': [
+    'docs/benchmarks.md ({date}): faster-whisper turbo, CUDA float16, 6 clips de ~36 s en español, WER {wer} %. Audio sintético: optimista.',
+    'docs/benchmarks.md ({date}): faster-whisper turbo, CUDA float16, 6 clips of ~36 s in Spanish, WER {wer}%. Synthetic audio: optimistic.',
+  ],
   'profile.tech': ['Detalles técnicos de cada perfil', 'Technical details of each profile'],
   'profile.scope': [
     'Solo afecta a Faster Whisper; whisper.cpp y los motores en la nube lo ignoran.',

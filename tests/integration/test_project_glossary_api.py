@@ -160,6 +160,12 @@ def test_quality_profiles_lists_parameters_and_a_measured_recommendation(
     assert body["default"] == "default"
     profiles = cast(list[dict[str, object]], body["profiles"])
     assert [p["name"] for p in profiles] == ["default", "academic", "long_form"]
+    assert profiles[0]["label_code"] == "profile.default.label"
+    assert profiles[0]["description_code"] == "profile.default.description"
+    assert profiles[1]["label_code"] == "profile.academic.label"
+    assert profiles[1]["description_code"] == "profile.academic.description"
+    assert profiles[2]["label_code"] == "profile.long_form.label"
+    assert profiles[2]["description_code"] == "profile.long_form.description"
     academic = cast(dict[str, object], profiles[1]["parameters"])
     assert academic["condition_on_previous_text"] is False
     assert academic["vad"] is not None
@@ -167,6 +173,8 @@ def test_quality_profiles_lists_parameters_and_a_measured_recommendation(
     assert recommendation["measured"] is True
     assert recommendation["profile"] == "default"
     assert recommendation["synthetic"] is True
+    assert recommendation["evidence_code"] == "profile.evidence.measured_es_default"
+    assert recommendation["evidence_params"] == {"date": "2026-09-30", "wer": "1.66"}
 
 
 def test_quality_profiles_say_sin_medicion_instead_of_inventing(
@@ -179,3 +187,12 @@ def test_quality_profiles_say_sin_medicion_instead_of_inventing(
         assert recommendation["measured"] is False
         assert recommendation["profile"] is None
         assert "sin medición" in cast(str, recommendation["evidence"])
+        if query:
+            assert (
+                recommendation["evidence_code"]
+                == "profile.evidence.unmeasured_language"
+            )
+            assert recommendation["evidence_params"] == {"language": "fr"}
+        else:
+            assert recommendation["evidence_code"] == "profile.evidence.no_language"
+            assert recommendation["evidence_params"] == {}

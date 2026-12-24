@@ -167,4 +167,22 @@ describe('idioma', () => {
     expect(pluralKey('seg.count', 1, 'en')).toBe('seg.count_one')
     expect(pluralKey('seg.count', 0, 'en')).toBe('seg.count_other')
   })
+
+  it('translateCode resolves newly mapped backend error codes', () => {
+    expect(
+      translateCode('err.job.', 'diarization_options_invalid', 'err.job.generic'),
+    ).not.toContain('código diarization_options_invalid')
+    expect(translateCode('err.upload.', 'media_empty', 'err.upload.generic')).not.toBe(
+      translate('err.upload.generic'),
+    )
+    expect(translateCode('err.project.', 'project_busy', 'err.project.generic')).not.toBe(
+      translate('err.project.generic'),
+    )
+    expect(
+      translateCode('err.project.', 'project_delete_forbidden', 'err.project.generic'),
+    ).not.toBe(translate('err.project.generic'))
+    expect(
+      translateCode('err.project.', 'project_delete_failed', 'err.project.generic'),
+    ).not.toBe(translate('err.project.generic'))
+  })
 })

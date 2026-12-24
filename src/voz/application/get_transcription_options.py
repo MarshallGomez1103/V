@@ -16,6 +16,7 @@ from voz.application.hardware_recommendation import (
     is_measured,
     recommend,
 )
+from voz.application.model_manager import model_display_name_code
 from voz.application.ports.transcription import TranscriptionError
 from voz.application.ports.transcription_options import (
     InstallationStatus,
@@ -59,6 +60,7 @@ class TranscriptionOption:
     blocking_reasons: tuple[BlockingReason, ...]
     cloud: bool = False
     provider_label: str | None = None
+    display_name_code: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +180,9 @@ class GetTranscriptionOptions:
                     blocking_reasons=tuple(reasons),
                     cloud=registration.cloud,
                     provider_label=registration.provider_label,
+                    display_name_code=model_display_name_code(
+                        model.provider_id, model.model_id
+                    ),
                 )
             )
         return TranscriptionOptions(

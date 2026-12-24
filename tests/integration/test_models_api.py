@@ -207,6 +207,7 @@ def test_get_models_serializes_the_documented_contract_without_paths() -> None:
         "runtime_available": True,
         "model_id": "tiny",
         "display_name": "Tiny",
+        "display_name_code": "model.name.faster_whisper.tiny",
         "source": "publisher/tiny",
         "revision": "a" * 40,
         "license": "MIT",

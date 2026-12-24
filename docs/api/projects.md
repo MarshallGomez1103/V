@@ -82,8 +82,10 @@ in import order, each with the latest transcription job it has.
 
 `GET /api/quality-profiles` (read-only; optional query `language`, for example
 `?language=es`) returns
-`{"default", "profiles": [{"name","label","description","parameters"}],
-"recommendation": {"language","profile","measured","evidence","synthetic",
-"unmeasured_profiles"}}`. `recommendation.profile` is `null` and `measured` is
+`{"default", "profiles": [{"name","label","label_code","description","description_code","parameters"}],
+"recommendation": {"language","profile","measured","evidence","evidence_code","evidence_params","synthetic","unmeasured_profiles"}}`.
+`label_code`, `description_code`, `evidence_code`, and `evidence_params` are
+additive translation keys and interpolation parameters; legacy text fields are
+preserved. `recommendation.profile` is `null` and `measured` is
 `false` when there is no measurement for the language (or no language was given):
 a recommendation is never invented. See [quality-profiles.md](../quality-profiles.md).

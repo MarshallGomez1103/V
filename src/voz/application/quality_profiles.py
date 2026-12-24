@@ -71,6 +71,8 @@ class ProfileEntry:
     profile: QualityProfile
     label: str
     description: str
+    label_code: str = ""
+    description_code: str = ""
 
 
 PROFILES: tuple[ProfileEntry, ...] = (
@@ -78,18 +80,24 @@ PROFILES: tuple[ProfileEntry, ...] = (
         DEFAULT_PROFILE,
         "Estándar",
         "Valores por defecto del motor. Es lo que se usaba antes de existir perfiles.",
+        label_code="profile.default.label",
+        description_code="profile.default.description",
     ),
     ProfileEntry(
         ACADEMIC_PROFILE,
         "Académico",
         "Clases y charlas largas: no arrastra el texto previo, menos reintentos "
         "aleatorios y filtra silencios con VAD. Sin medición propia todavía.",
+        label_code="profile.academic.label",
+        description_code="profile.academic.description",
     ),
     ProfileEntry(
         LONG_FORM_PROFILE,
         "Audio largo",
         "Grabaciones largas (> 10 min): sin contexto previo, VAD activo, límites "
         "contra bucles y penalización de repetición. Sin medición propia todavía.",
+        label_code="profile.long_form.label",
+        description_code="profile.long_form.description",
     ),
 )
 
@@ -109,6 +117,8 @@ class ProfileMeasurement:
     cer_percent: float
     evidence: str
     synthetic: bool
+    evidence_code: str = ""
+    evidence_params: tuple[tuple[str, str], ...] = ()
 
 
 # Only numbers that exist in docs/benchmarks.md ("Resultados medidos", 2026-09-30,
@@ -126,6 +136,8 @@ MEASUREMENTS: tuple[ProfileMeasurement, ...] = (
             "6 clips de ~36 s en español, WER 1,66 %. Audio sintético: optimista."
         ),
         synthetic=True,
+        evidence_code="profile.evidence.measured_es_default",
+        evidence_params=(("date", "2026-09-30"), ("wer", "1.66")),
     ),
 )
 
@@ -139,6 +151,8 @@ class ProfileRecommendation:
     evidence: str
     synthetic: bool
     unmeasured_profiles: tuple[str, ...]
+    evidence_code: str = ""
+    evidence_params: tuple[tuple[str, str], ...] = ()
 
 
 def _primary_language(language: str | None) -> str | None:
@@ -159,11 +173,14 @@ def recommend_profile(
     primary = _primary_language(language)
     rows = [m for m in measurements if m.language == primary]
     if not rows:
-        reason = (
-            "sin medición: elige un idioma"
-            if primary is None
-            else f"sin medición para el idioma «{primary}»"
-        )
+        if primary is None:
+            reason = "sin medición: elige un idioma"
+            code = "profile.evidence.no_language"
+            params: tuple[tuple[str, str], ...] = ()
+        else:
+            reason = f"sin medición para el idioma «{primary}»"
+            code = "profile.evidence.unmeasured_language"
+            params = (("language", primary),)
         return ProfileRecommendation(
             primary,
             None,
@@ -171,6 +188,8 @@ def recommend_profile(
             reason,
             False,
             tuple(e.profile.name for e in PROFILES),
+            evidence_code=code,
+            evidence_params=params,
         )
     best = min(rows, key=lambda m: m.wer_percent)
     measured = {m.profile for m in rows}
@@ -181,6 +200,8 @@ def recommend_profile(
         best.evidence,
         best.synthetic,
         tuple(e.profile.name for e in PROFILES if e.profile.name not in measured),
+        evidence_code=best.evidence_code,
+        evidence_params=best.evidence_params,
     )
 
 

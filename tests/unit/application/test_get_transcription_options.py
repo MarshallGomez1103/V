@@ -268,3 +268,30 @@ def test_unmeasured_hardware_keeps_legacy_recommendation() -> None:
 
     assert option.recommendation is not None
     assert option.recommendation.reason == "default_compatible_profile"
+
+
+def test_options_expose_display_name_code_for_built_in_models() -> None:
+    class WhisperRuntime(Runtime):
+        def probe(self, provider_id: str) -> RuntimeAvailability:
+            assert provider_id == "faster-whisper"
+            return RuntimeAvailability(
+                True,
+                HardwareCapabilities(frozenset(), frozenset({ComputePrecision.INT8})),
+                frozenset({ModelCapability.TRANSCRIPTION}),
+            )
+
+    turbo = (
+        GetTranscriptionOptions(
+            Catalog(
+                True, replace(MODEL, provider_id="faster-whisper", model_id="turbo")
+            ),
+            WhisperRuntime(),
+        )
+        .execute()
+        .options[0]
+    )
+    custom = _measured_option("custom-model")
+
+    assert turbo.display_name_code == "model.name.faster_whisper.turbo"
+    assert custom.display_name_code is None
+    assert custom.display_name == MODEL.display_name

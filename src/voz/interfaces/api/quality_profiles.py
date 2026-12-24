@@ -22,7 +22,9 @@ def create_quality_profiles_router() -> APIRouter:
                 {
                     "name": entry.profile.name,
                     "label": entry.label,
+                    "label_code": entry.label_code,
                     "description": entry.description,
+                    "description_code": entry.description_code,
                     "parameters": entry.profile.to_dict(),
                 }
                 for entry in PROFILES
@@ -32,6 +34,8 @@ def create_quality_profiles_router() -> APIRouter:
                 "profile": recommendation.profile,
                 "measured": recommendation.measured,
                 "evidence": recommendation.evidence,
+                "evidence_code": recommendation.evidence_code,
+                "evidence_params": dict(recommendation.evidence_params),
                 "synthetic": recommendation.synthetic,
                 "unmeasured_profiles": list(recommendation.unmeasured_profiles),
             },
